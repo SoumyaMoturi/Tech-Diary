@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MFML Matrix Decomposition Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one chapter on screen at a time. Big live picture on the left, controls and plain words on the right. */
+:root{
+  --bg:#F3F5FB; --surface:#FFFFFF; --stage:#FBFCFF; --ink:#141B3C; --muted:#5A6384; --line:#DADFEE;
+  --head:#17224F; --steel:#3A6DB5; --gold:#C98A0A; --good:#1C8556; --bad:#C4362C;
+  --on-accent:#FFFFFF; --hero:#17224F; --hero-ink:#FFFFFF; --hero-accent:#FFD866;
+  --f-display:"Fraunces",Georgia,serif; --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A0F22; --surface:#131A36; --stage:#0F1630; --ink:#E8ECF9; --muted:#9BA5C6; --line:#2A345C;
+    --head:#DCE3FF; --steel:#7FAAEC; --gold:#F1BC42; --good:#52CB95; --bad:#F27F74;
+    --on-accent:#0A0F22; --hero:#1B2658; --hero-ink:#FFFFFF; --hero-accent:#FFD866; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0A0F22; --surface:#131A36; --stage:#0F1630; --ink:#E8ECF9; --muted:#9BA5C6; --line:#2A345C;
+  --head:#DCE3FF; --steel:#7FAAEC; --gold:#F1BC42; --good:#52CB95; --bad:#F27F74;
+  --on-accent:#0A0F22; --hero:#1B2658; --hero-ink:#FFFFFF; --hero-accent:#FFD866; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.5}
+h1,h2,h3{font-family:var(--f-display);color:var(--head);text-wrap:balance;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px}
+.brand{font-family:var(--f-display);font-weight:700;color:var(--head);font-size:18px;white-space:nowrap}
+.brand small{display:block;font-family:var(--f-body);font-weight:600;font-size:12px;color:var(--muted);letter-spacing:.02em}
+.tabs{display:flex;gap:6px;overflow-x:auto;flex:1;padding:2px}
+.tab{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;color:var(--muted);display:flex;gap:7px;align-items:center}
+.tab b{font-family:var(--f-mono);font-size:12px;color:var(--steel)}
+.tab[aria-current="true"]{background:var(--head);color:var(--bg);border-color:var(--head)}
+.tab[aria-current="true"] b{color:var(--hero-accent)}
+:root[data-theme="dark"] .tab[aria-current="true"] b{color:var(--gold)}
+.tab.done b::after{content:" ✓";color:var(--good)}
+.bar{height:3px;background:var(--line)}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--steel));width:0;transition:width .3s}
+
+/* chapter */
+.chapter{display:none;padding:26px 0 40px}
+.chapter.on{display:block}
+.kicker{font-family:var(--f-mono);font-size:13px;color:var(--steel);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.chapter h2{font-size:clamp(28px,4vw,40px);line-height:1.12;margin:4px 0 8px}
+.lede{max-width:65ch;color:var(--ink);font-size:18px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.stage{background:var(--stage);border:1px solid var(--line);border-radius:16px;padding:12px;position:relative;overflow:hidden}
+.stage canvas{display:block;width:100%;height:auto;touch-action:none;border-radius:10px}
+.panel{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h3{font-size:19px;margin-bottom:6px}
+.card p{margin:6px 0}
+.hint{color:var(--muted);font-size:15px}
+.notice{background:var(--hero);color:var(--hero-ink);border-radius:14px;padding:14px 18px;margin-top:18px;font-size:18px}
+.notice b{color:var(--hero-accent)}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}
+.btn:hover{border-color:var(--steel)}
+.btn.primary{background:var(--steel);border-color:var(--steel);color:var(--on-accent)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--on-accent)}
+.btn.small{padding:6px 11px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-weight:700;font-size:15px;border:1.5px solid currentColor}
+.pill.good{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+.pill.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.pill.info{color:var(--steel);background:color-mix(in srgb,var(--steel) 12%,transparent)}
+.pill.wait{color:var(--muted)}
+/* sliders */
+.slider{display:grid;grid-template-columns:minmax(90px,auto) 1fr 52px;gap:10px;align-items:center;margin:6px 0}
+.slider label{font-weight:600}
+.slider output{font-family:var(--f-mono);font-weight:700;text-align:right;color:var(--head)}
+input[type=range]{width:100%;accent-color:var(--steel)}
+/* receipts */
+.bill{border-radius:12px;padding:12px 14px;border:1.5px solid var(--line);background:var(--surface);display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.bill .who{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.bill .tot{font-family:var(--f-mono);font-size:24px;font-weight:700;grid-row:span 2;text-align:right}
+.bill .tot small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.bill.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--surface))}
+.bill .meter{grid-column:1/-1;height:8px;border-radius:99px;background:var(--line);position:relative;overflow:hidden}
+.bill .meter i{position:absolute;inset:0 auto 0 0;border-radius:99px;transition:width .15s}
+.c1{color:var(--steel)}.c2{color:var(--gold)}.c3{color:var(--good)}.cb{color:var(--bad)}
+/* matrices */
+.mx{display:inline-grid;position:relative;padding:4px 14px;gap:2px 4px;vertical-align:middle;font-family:var(--f-mono);font-weight:500;font-variant-numeric:tabular-nums}
+.mx::before,.mx::after{content:"";position:absolute;top:0;bottom:0;width:9px;border:2.5px solid var(--head)}
+.mx::before{left:0;border-right:0}.mx::after{right:0;border-left:0}
+.mx span,.mx input{min-width:2.1em;text-align:center;padding:5px 4px;border-radius:7px;transition:background .2s}
+.mx input{width:2.5em;min-width:0;border:1px solid var(--line);background:var(--surface)}
+.eq{font-family:var(--f-mono);font-size:19px;line-height:2}
+.eq .k{padding:2px 5px;border-radius:6px;cursor:pointer;border-bottom:2px dotted var(--muted)}
+.hl{background:color-mix(in srgb,var(--gold) 40%,transparent)!important}
+.hlr{background:color-mix(in srgb,var(--steel) 28%,transparent)}
+.hlc{background:color-mix(in srgb,var(--gold) 32%,transparent)}
+.hlx{background:color-mix(in srgb,var(--bad) 26%,transparent)}
+.big{font-size:22px}
+/* lab */
+.lab-matrix{display:grid;gap:4px;font-family:var(--f-mono);font-size:21px;font-variant-numeric:tabular-nums;align-items:center;justify-content:center;padding:14px 8px}
+.lab-matrix .rl{color:var(--muted);font-size:14px;font-weight:700;padding-right:8px}
+.lab-matrix .c{min-width:64px;text-align:center;padding:9px 6px;border-radius:9px;background:color-mix(in srgb,var(--line) 35%,transparent);transition:background .35s,transform .35s}
+.lab-matrix .c.piv{background:color-mix(in srgb,var(--gold) 45%,transparent);font-weight:700}
+.lab-matrix .c.zero{color:var(--muted)}
+.lab-matrix .c.aug{margin-left:12px;box-shadow:-9px 0 0 -7px var(--muted)}
+.lab-matrix .c.flash{background:color-mix(in srgb,var(--steel) 45%,transparent);transform:scale(1.06)}
+.lab-matrix .c.tgt{outline:2.5px dashed var(--bad);outline-offset:-2px}
+.lab-eqs{font-family:var(--f-mono);font-size:16px;color:var(--muted);text-align:center;line-height:1.7;border-top:1px dashed var(--line);padding-top:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:7px 12px;font-weight:700;cursor:pointer;font-size:14px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--head);color:var(--bg)}
+select,.num{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;font-family:var(--f-mono)}
+.num{width:74px;text-align:center}
+.opline{font-family:var(--f-mono);font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.log{font-family:var(--f-mono);font-size:14px;max-height:120px;overflow:auto;margin:0;padding-left:22px;color:var(--muted)}
+.verdict{border-radius:12px;padding:12px 14px;border:1.5px dashed var(--line)}
+.verdict.good{border:1.5px solid var(--good);background:color-mix(in srgb,var(--good) 10%,var(--surface))}
+.verdict.bad{border:1.5px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
+.verdict.info{border:1.5px solid var(--steel);background:color-mix(in srgb,var(--steel) 10%,var(--surface))}
+.verdict .sol{font-family:var(--f-mono);font-weight:700;font-size:17px;margin-top:6px;color:var(--head)}
+.tip{border-left:0;background:color-mix(in srgb,var(--gold) 14%,var(--surface));border-radius:10px;padding:9px 12px;font-size:15.5px}
+/* quiz */
+.q{margin-bottom:14px}.q h3{font-family:var(--f-body);font-size:18px;font-weight:700}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
+.opt{text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 12px;cursor:pointer;font-weight:600}
+.opt.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--surface))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
+.why{font-size:15.5px;color:var(--muted);margin-top:6px;min-height:1.4em}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:s}
+.steps div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.steps div::before{counter-increment:s;content:counter(s);font-family:var(--f-mono);font-weight:700;color:var(--on-accent);background:var(--steel);border-radius:50%;width:26px;height:26px;display:inline-grid;place-items:center;margin-bottom:6px}
+.steps b{display:block;color:var(--head);font-family:var(--f-display);font-size:18px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;font-weight:600;padding:8px 4px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#three{width:100%;aspect-ratio:4/3;border-radius:10px;overflow:hidden;touch-action:none;cursor:grab}
+#three canvas{width:100%!important;height:100%!important;display:block}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+details summary{color:var(--steel)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Matrix Decomposition Lab<small>MFML · Contact Session 4</small></div>
+    <nav class="tabs" id="tabs" aria-label="Chapters"></nav>
+  </div>
+  <div class="bar"><i id="prog"></i></div>
+</header>
+
+<main class="wrap">
+
+<section class="chapter" id="ch-det" data-name="Determinant">
+  <div class="kicker">Chapter 1 · One number for a matrix</div>
+  <h2>Determinant: the area scale factor</h2>
+  <p class="lede">Drag the two columns of A. The matrix sends the unit square to the shaded parallelogram. Watch the area, and watch what happens when the columns cross over or line up.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvA" width="800" height="640" aria-label="Unit square mapped to a parallelogram by a draggable matrix"></canvas>
+      <div class="legend"><span><i style="background:var(--steel)"></i>column 1</span><span><i style="background:var(--gold)"></i>column 2</span><span><i style="background:var(--muted)"></i>unit square</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>The matrix</h3><div class="row" style="justify-content:center;margin:6px 0"><span class="mono big">A =</span><span id="mxA"></span></div>
+        <div class="eq" id="rdA" style="font-size:17px;line-height:1.9"></div></div>
+      <div class="verdict" id="vA" aria-live="polite"></div>
+      <div class="card"><h3>Try this</h3><p>Make the area exactly 6. Then make it 0 without putting any column at the origin.</p></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> The determinant is 0 exactly when the two columns lie on one line. That is the same as “columns dependent”, “rank less than 2” and “no inverse”.</div>
+</section>
+
+<section class="chapter" id="ch-eig" data-name="Eigen-hunter">
+  <div class="kicker">Chapter 2 · Special directions</div>
+  <h2>Hunt for the eigenvectors</h2>
+  <p class="lede">Drag v. The gold arrow is Av. Most of the time A turns v. Find the directions where v and Av lie on one line: those are the eigenvectors.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvB" width="800" height="640" aria-label="A draggable vector and its image under a matrix"></canvas>
+      <div class="legend"><span><i style="background:var(--steel)"></i>v</span><span><i style="background:var(--gold)"></i>Av</span><span><i style="background:var(--good)"></i>eigen-lines (when shown)</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>Choose a matrix</h3><div class="row" id="preB"></div>
+        <div class="row" style="justify-content:center;margin-top:10px"><span class="mono big">A =</span><span id="mxB"></span></div>
+        <div class="row" style="margin-top:10px"><button class="btn small" id="btnB">Show eigen-lines</button></div></div>
+      <div class="card"><h3>Live numbers</h3><div class="eq" id="rdB" style="font-size:17px;line-height:1.9"></div></div>
+      <div class="verdict" id="vB" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> The symmetric matrix has two eigen-lines at right angles. The shear has only one. The quarter-turn has none at all: it turns every vector, so it has no real eigenvalue.</div>
+</section>
+
+<section class="chapter" id="ch-char" data-name="Characteristic equation">
+  <div class="kicker">Chapter 3 · Finding them by hand</div>
+  <h2>The characteristic equation, drawn</h2>
+  <p class="lede">Set the four entries of A. The curve is p(λ) = λ² − (tr A)λ + det A. The eigenvalues are the points where it crosses zero.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvC" width="800" height="640" aria-label="Graph of the characteristic polynomial with its roots"></canvas>
+      <div class="legend"><span><i style="background:var(--steel)"></i>p(λ)</span><span><i style="background:var(--bad)"></i>eigenvalues</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>The matrix A</h3>
+        <div class="row" style="justify-content:center;margin:6px 0 10px"><span class="mono big">A =</span><span id="mxC"></span></div>
+        <div class="slider"><label for="sC1">a</label><input type="range" id="sC1" min="-3" max="5" step="1" value="4"><output id="oC1"></output></div>
+        <div class="slider"><label for="sC2">b</label><input type="range" id="sC2" min="-3" max="5" step="1" value="1"><output id="oC2"></output></div>
+        <div class="slider"><label for="sC3">c</label><input type="range" id="sC3" min="-3" max="5" step="1" value="2"><output id="oC3"></output></div>
+        <div class="slider"><label for="sC4">d</label><input type="range" id="sC4" min="-3" max="5" step="1" value="3"><output id="oC4"></output></div></div>
+      <div class="card"><h3>The working</h3><div class="eq" id="rdC" style="font-size:16px;line-height:1.9"></div></div>
+      <div class="verdict" id="vC" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> The sum of the two crossings is always the trace, and their product is always the determinant. When the curve just touches zero the eigenvalue is repeated. When it stays above zero there is no real eigenvalue.</div>
+</section>
+
+<section class="chapter" id="ch-sym" data-name="Symmetric and PD">
+  <div class="kicker">Chapter 4 · The nice case</div>
+  <h2>Symmetric matrices and positive definiteness</h2>
+  <p class="lede">A symmetric matrix turns the dashed circle into the gold ellipse. The arrows are its eigenvectors, drawn with length equal to the eigenvalue. Change a, b, c and watch the three tests.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvD" width="800" height="640" aria-label="Unit circle and its image under a symmetric matrix with eigenvectors"></canvas>
+      <div class="legend"><span><i style="background:var(--muted)"></i>unit circle</span><span><i style="background:var(--gold)"></i>A(circle)</span><span><i style="background:var(--good)"></i>λ₁ v₁</span><span><i style="background:var(--bad)"></i>λ₂ v₂</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>The matrix A</h3>
+        <div class="row" style="justify-content:center;margin:6px 0 10px"><span class="mono big">A =</span><span id="mxD"></span></div>
+        <div class="slider"><label for="sDa">a</label><input type="range" id="sDa" min="-2" max="4" step="0.5" value="2"><output id="oDa"></output></div>
+        <div class="slider"><label for="sDb">b</label><input type="range" id="sDb" min="-3" max="3" step="0.5" value="1"><output id="oDb"></output></div>
+        <div class="slider"><label for="sDc">c</label><input type="range" id="sDc" min="-2" max="4" step="0.5" value="2"><output id="oDc"></output></div></div>
+      <div class="card"><h3>Eigenvalues</h3><div class="eq" id="rdD" style="font-size:16px;line-height:1.9"></div></div>
+      <div class="verdict" id="vD" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> The two eigenvectors stay at right angles whatever you choose, because A is symmetric. A is positive definite exactly when both eigenvalues are positive.</div>
+</section>
+
+<section class="chapter" id="ch-chol" data-name="Cholesky">
+  <div class="kicker">Chapter 5 · A square root for matrices</div>
+  <h2>Cholesky, one entry at a time</h2>
+  <p class="lede">Set a symmetric 2 × 2 matrix. The recipe fills L column by column. If it ever needs the square root of a number that is not positive, it stops: the matrix is not positive definite.</p>
+  <div class="grid">
+    <div class="card" style="margin:0"><h3>The recipe</h3><div id="stepsE" style="display:grid;gap:10px;margin-top:8px"></div>
+      <div class="row" style="justify-content:center;margin-top:16px;gap:18px" id="resE"></div></div>
+    <div class="panel">
+      <div class="card"><h3>The matrix A</h3>
+        <div class="row" style="justify-content:center;margin:6px 0 10px"><span class="mono big">A =</span><span id="mxE"></span></div>
+        <div class="slider"><label for="sEa">a</label><input type="range" id="sEa" min="-1" max="9" step="1" value="4"><output id="oEa"></output></div>
+        <div class="slider"><label for="sEb">b</label><input type="range" id="sEb" min="-4" max="4" step="1" value="2"><output id="oEb"></output></div>
+        <div class="slider"><label for="sEc">c</label><input type="range" id="sEc" min="-1" max="9" step="1" value="5"><output id="oEc"></output></div>
+        <div class="row" id="preE" style="margin-top:8px"></div></div>
+      <div class="verdict" id="vE" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> The last square root is of c − b²/a, which is (ac − b²)/a. So Cholesky runs to the end exactly when a &gt; 0 and ac − b² &gt; 0: the same quick test as last session.</div>
+</section>
+
+<section class="chapter" id="ch-power" data-name="Power method">
+  <div class="kicker">Chapter 6 · Let the matrix find it</div>
+  <h2>Power method: multiply again and again</h2>
+  <p class="lede">Drag the start vector x₀. Press Multiply. Each press applies A once and then resizes the result to length 1. Watch the arrows settle on one direction.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvF" width="800" height="640" aria-label="Iterates of the power method on the unit circle"></canvas>
+      <div class="legend"><span><i style="background:var(--muted)"></i>earlier steps</span><span><i style="background:var(--steel)"></i>current x</span><span><i style="background:var(--good)"></i>true dominant eigen-line</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>Choose a matrix</h3><div class="row" id="preF"></div>
+        <div class="row" style="justify-content:center;margin-top:10px"><span class="mono big">A =</span><span id="mxF"></span></div>
+        <div class="row" style="margin-top:12px"><button class="btn primary" id="btnF1">Multiply by A</button><button class="btn" id="btnF2">Start again</button></div></div>
+      <div class="card"><h3>Live numbers</h3><div class="eq" id="rdF" style="font-size:16px;line-height:1.9"></div></div>
+      <div class="verdict" id="vF" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> The method is fast when the largest eigenvalue is much bigger than the second, and slow when they are close. Start exactly on the other eigen-line and it never leaves: try x₀ = (1, −1) with the class matrix.</div>
+</section>
+
+<section class="chapter" id="ch-check" data-name="Check yourself">
+  <div class="kicker">Chapter 7 · Check yourself</div>
+  <h2>Seven quick questions</h2>
+  <p class="lede">Answer each one. You get the reason straight away.</p>
+  <div id="quiz"></div>
+  <div class="card" id="score" aria-live="polite" style="margin:8px 0 18px"></div>
+  <h3 style="margin-bottom:10px">The chain of ideas</h3>
+  <div class="steps">
+    <div><b>Determinant</b>area scale factor. Zero means singular.</div>
+    <div><b>Trace</b>sum of the diagonal.</div>
+    <div><b>Eigen-pair</b>Av = λv with v ≠ 0.</div>
+    <div><b>Find λ</b>det(A − λI) = 0.</div>
+    <div><b>Find v</b>solve (A − λI)v = 0.</div>
+    <div><b>Cholesky</b>A = LLᵀ for symmetric positive definite A.</div>
+  </div>
+  <div class="notice"><b>Always check.</b> The eigenvalues must add up to the trace and multiply to the determinant.</div>
+</section>
+
+<div class="nav"><button class="btn" id="prev">Back</button><button class="btn primary" id="next">Next</button></div>
+<p class="hint" style="margin:18px 0 30px">Mathematical Foundations for Machine Learning (AIML ZC416) · Contact Session 4 · Saurabh</p>
+</main>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const M='−'; // minus sign
+const num=v=>(v<0?M:'')+Math.abs(v);
+
+/* ---------- chapters & routing ---------- */
+const chapters=$$('.chapter'); const ids=chapters.map(c=>c.id.slice(3)); let cur=0; const seen=new Set();
+const tabs=$('#tabs');
+chapters.forEach((c,i)=>{const b=document.createElement('button');b.className='tab';b.innerHTML='<b>'+(i+1)+'</b>'+c.dataset.name;b.onclick=()=>go(i);tabs.appendChild(b);});
+const onShow={};
+function go(i,fromHash){
+  cur=Math.max(0,Math.min(chapters.length-1,i)); seen.add(cur);
+  chapters.forEach((c,j)=>c.classList.toggle('on',j===cur));
+  [...tabs.children].forEach((t,j)=>{t.setAttribute('aria-current',j===cur);t.classList.toggle('done',seen.has(j)&&j!==cur);});
+  tabs.children[cur].scrollIntoView({block:'nearest',inline:'center'});
+  $('#prog').style.width=((cur+1)/chapters.length*100)+'%';
+  $('#prev').disabled=cur===0; $('#next').textContent=cur===chapters.length-1?'Back to the start':'Next: '+(chapters[cur+1]?chapters[cur+1].dataset.name:'');
+  if(!fromHash){try{history.replaceState(null,'','#'+ids[cur]);}catch(e){location.hash=ids[cur];} window.scrollTo(0,0);}
+  (onShow[ids[cur]]||(()=>{}))();
+}
+$('#prev').onclick=()=>go(cur-1); $('#next').onclick=()=>go(cur===chapters.length-1?0:cur+1);
+window.addEventListener('hashchange',()=>{const i=ids.indexOf(location.hash.slice(1)); if(i>=0&&i!==cur) go(i,true);});
+
+/* ---------- 2D plot helper ---------- */
+function Plot(cv,view){
+  const P={cv,view};
+  const ratio=cv.height/cv.width;
+  P.begin=()=>{
+    const r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+    const w=Math.max(280,Math.round(r.width)||600), H=Math.round(w*ratio);
+    cv.width=w*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+    P.g=g;P.w=w;P.h=H;P.pad={l:44,r:14,t:18,b:36};
+    g.clearRect(0,0,w,H); return g;
+  };
+  P.x=v=>P.pad.l+(v-view.x0)/(view.x1-view.x0)*(P.w-P.pad.l-P.pad.r);
+  P.y=v=>P.h-P.pad.b-(v-view.y0)/(view.y1-view.y0)*(P.h-P.pad.t-P.pad.b);
+  P.ix=px=>view.x0+(px-P.pad.l)/(P.w-P.pad.l-P.pad.r)*(view.x1-view.x0);
+  P.iy=py=>view.y0+(P.h-P.pad.b-py)/(P.h-P.pad.t-P.pad.b)*(view.y1-view.y0);
+  P.grid=(step,xl,yl)=>{
+    const g=P.g; g.lineWidth=1; g.font='13px '+css('--f-body'); g.fillStyle=css('--muted');
+    for(let v=Math.ceil(view.x0/step)*step;v<=view.x1;v+=step){g.strokeStyle=v===0?css('--muted'):css('--line');g.beginPath();g.moveTo(P.x(v),P.y(view.y0));g.lineTo(P.x(v),P.y(view.y1));g.stroke();g.textAlign='center';g.fillText(v,P.x(v),P.h-P.pad.b+16);}
+    for(let v=Math.ceil(view.y0/step)*step;v<=view.y1;v+=step){g.strokeStyle=v===0?css('--muted'):css('--line');g.beginPath();g.moveTo(P.x(view.x0),P.y(v));g.lineTo(P.x(view.x1),P.y(v));g.stroke();g.textAlign='right';g.fillText(v,P.pad.l-7,P.y(v)+4);}
+    g.fillStyle=css('--ink');g.font='600 14px '+css('--f-body');g.textAlign='right';
+    if(xl)g.fillText(xl,P.w-P.pad.r,P.h-4); if(yl){g.textAlign='left';g.fillText(yl,4,12);}
+  };
+  P.clip=f=>{const g=P.g;g.save();g.beginPath();g.rect(P.pad.l,P.pad.t,P.w-P.pad.l-P.pad.r,P.h-P.pad.t-P.pad.b);g.clip();f();g.restore();};
+  P.line=(a,b,c,col,lw,dash)=>{ // a x + b y = c
+    const g=P.g; if(a===0&&b===0)return; g.strokeStyle=col;g.lineWidth=lw||4;g.lineCap='round';g.setLineDash(dash||[]);g.beginPath();
+    if(b!==0){g.moveTo(P.x(view.x0),P.y((c-a*view.x0)/b));g.lineTo(P.x(view.x1),P.y((c-a*view.x1)/b));}
+    else{g.moveTo(P.x(c/a),P.y(view.y0));g.lineTo(P.x(c/a),P.y(view.y1));}
+    g.stroke();g.setLineDash([]);
+  };
+  P.dot=(x,y,col,r)=>{const g=P.g;g.beginPath();g.arc(P.x(x),P.y(y),r||9,0,7);g.fillStyle=col;g.fill();g.lineWidth=3;g.strokeStyle=css('--stage');g.stroke();};
+  P.arrow=(x0,y0,x1,y1,col,lw,dash)=>{
+    const g=P.g,ax=P.x(x0),ay=P.y(y0),bx=P.x(x1),by=P.y(y1),L=Math.hypot(bx-ax,by-ay); if(L<2)return;
+    const ux=(bx-ax)/L,uy=(by-ay)/L,hd=Math.min(14,L*.6);
+    g.strokeStyle=g.fillStyle=col;g.lineWidth=lw||4;g.lineCap='round';g.setLineDash(dash||[]);
+    g.beginPath();g.moveTo(ax,ay);g.lineTo(bx-ux*hd*.8,by-uy*hd*.8);g.stroke();g.setLineDash([]);
+    g.beginPath();g.moveTo(bx,by);g.lineTo(bx-ux*hd-uy*hd*.5,by-uy*hd+ux*hd*.5);g.lineTo(bx-ux*hd+uy*hd*.5,by-uy*hd-ux*hd*.5);g.closePath();g.fill();
+  };
+  P.text=(t,x,y,col,al,dx,dy)=>{const g=P.g;g.font='700 15px '+css('--f-body');g.textAlign=al||'left';g.fillStyle=css('--stage');g.lineWidth=4;g.strokeStyle=css('--stage');g.lineJoin='round';g.strokeText(t,P.x(x)+(dx||0),P.y(y)+(dy||0));g.fillStyle=col;g.fillText(t,P.x(x)+(dx||0),P.y(y)+(dy||0));};
+  P.drag=cb=>{let down=false;const mv=e=>{const r=cv.getBoundingClientRect();cb(P.ix(e.clientX-r.left),P.iy(e.clientY-r.top));};
+    cv.addEventListener('pointerdown',e=>{down=true;cv.setPointerCapture(e.pointerId);mv(e);});cv.addEventListener('pointermove',e=>{if(down)mv(e);});
+    cv.addEventListener('pointerup',()=>down=false);cv.addEventListener('pointercancel',()=>down=false);cv.style.cursor='crosshair';};
+  return P;
+}
+const bind=(id,out,fn)=>{const el=$(id);el.addEventListener('input',()=>{fn();});return el;};
+
+const fx=v=>{const r=Math.round(v*100)/100;return (r<0?M:'')+Math.abs(r);};
+const pt=(x,y)=>'('+fx(x)+', '+fx(y)+')';
+const snap=v=>Math.round(v*2)/2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const VIEW={x0:-7,x1:7,y0:-5.5,y1:5.5};
+function handles(P,hs,after){let k=-1;const cv=P.cv;
+  const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+  cv.addEventListener('pointerdown',e=>{const [px,py]=pos(e);let best=34;k=-1;hs.forEach((h,i)=>{const [x,y]=h.get(),d=Math.hypot(P.x(x)-px,P.y(y)-py);if(d<best){best=d;k=i;}});if(k>=0){cv.setPointerCapture(e.pointerId);e.preventDefault();}});
+  cv.addEventListener('pointermove',e=>{if(k<0)return;const [px,py]=pos(e);hs[k].set(clamp(P.ix(px),P.view.x0,P.view.x1),clamp(P.iy(py),P.view.y0,P.view.y1));after();});
+  const up=()=>{k=-1;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.style.cursor='grab';}
+function knob(P,x,y,col){const g=P.g;g.beginPath();g.arc(P.x(x),P.y(y),9,0,7);g.fillStyle=css('--stage');g.fill();g.lineWidth=3.5;g.strokeStyle=col;g.stroke();}
+/* ---------- shared for session 3 ---------- */
+const r2=v=>Math.round(v*100)/100, sq=v=>'√'+fx(v);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1], len=a=>Math.hypot(a[0],a[1]);
+const ipA=(A,a,b)=>A[0]*a[0]*b[0]+A[1]*(a[0]*b[1]+a[1]*b[0])+A[2]*a[1]*b[1]; // A=[a,b,c]
+const mxHTML=(rows)=>'<span class="mx" style="grid-template-columns:repeat('+rows[0].length+',auto)">'+rows.flat().map(v=>'<span>'+v+'</span>').join('')+'</span>';
+const segFill=(id,items,on)=>{const el=$(id);items.forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.dataset.k=k;b.onclick=()=>on(k);el.appendChild(b);});};
+const segSet=(id,k)=>[...$(id).children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===String(k)));
+function arc(P,a0,a1,rad,col){const g=P.g;g.beginPath();g.strokeStyle=col;g.lineWidth=3;g.arc(P.x(0),P.y(0),rad,-a0,-a1,a1>a0);g.stroke();}
+function path(P,pts,col,lw,fill,dash){const g=P.g;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(P.x(p[0]),P.y(p[1])):g.moveTo(P.x(p[0]),P.y(p[1])));
+  if(fill){g.closePath();g.globalAlpha=.18;g.fillStyle=col;g.fill();g.globalAlpha=1;}g.setLineDash(dash||[]);g.strokeStyle=col;g.lineWidth=lw||3;g.lineJoin='round';g.stroke();g.setLineDash([]);}
+
+const mv=(A,v)=>[A[0]*v[0]+A[1]*v[1],A[2]*v[0]+A[3]*v[1]]; // A=[a,b,c,d] row-major
+const eig2=A=>{const t=A[0]+A[3],d=A[0]*A[3]-A[1]*A[2],D=t*t-4*d;if(D<-1e-9)return {t,d,D,real:false};const r=Math.sqrt(Math.max(D,0));
+  const vec=l=>{let v=Math.abs(A[1])>1e-9?[A[1],l-A[0]]:(Math.abs(A[2])>1e-9?[l-A[3],A[2]]:(Math.abs(A[0]-l)<1e-9?[1,0]:[0,1]));const n=Math.hypot(v[0],v[1]);return [v[0]/n,v[1]/n];};
+  const l1=(t+r)/2,l2=(t-r)/2;return {t,d,D,real:true,l1,l2,v1:vec(l1),v2:vec(l2)};};
+const circ=(n=96)=>{const p=[];for(let i=0;i<=n;i++)p.push([Math.cos(i/n*2*Math.PI),Math.sin(i/n*2*Math.PI)]);return p;};
+const presets=(id,list,on)=>list.forEach((p,i)=>{const b=document.createElement('button');b.className='btn small';b.textContent=p[0];b.onclick=()=>on(i);$(id).appendChild(b);});
+
+/* ---------- 1 determinant ---------- */
+const A1={c1:[3,1],c2:[1,2]},PA=Plot($('#cvA'),VIEW);
+function drawA(){const p=A1.c1,q=A1.c2,det=p[0]*q[1]-q[0]*p[1];
+  PA.begin();PA.grid(1,'','');
+  PA.clip(()=>{path(PA,[[0,0],[1,0],[1,1],[0,1]],css('--muted'),2,true,[5,5]);
+    path(PA,[[0,0],p,[p[0]+q[0],p[1]+q[1]],q],det>=0?css('--gold'):css('--bad'),3,true);
+    PA.arrow(0,0,p[0],p[1],css('--steel'),4.5);PA.arrow(0,0,q[0],q[1],css('--gold'),4.5);});
+  knob(PA,p[0],p[1],css('--steel'));knob(PA,q[0],q[1],css('--gold'));
+  PA.text('col 1',p[0],p[1],css('--steel'),'left',13,-8);PA.text('col 2',q[0],q[1],css('--gold'),'left',13,-8);
+  $('#mxA').innerHTML=mxHTML([[fx(p[0]),fx(q[0])],[fx(p[1]),fx(q[1])]]);
+  $('#rdA').innerHTML='det A = ad − bc<br>= ('+fx(p[0])+')('+fx(q[1])+') − ('+fx(q[0])+')('+fx(p[1])+')<br>= '+fx(p[0]*q[1])+' − '+fx(q[0]*p[1])+' = <b>'+fx(det)+'</b><br>area of the parallelogram = <b>'+fx(Math.abs(det))+'</b>';
+  const v=$('#vA');
+  if(Math.abs(det)<1e-9){v.className='verdict bad';v.innerHTML='<span class="pill bad">det = 0: singular</span><p style="margin:6px 0 0">The two columns lie on one line. The square is squashed flat. A has no inverse.</p>';}
+  else if(det>0){v.className='verdict good';v.innerHTML='<span class="pill good">det &gt; 0</span><p style="margin:6px 0 0">Every area is multiplied by '+fx(det)+'. Orientation is kept: column 2 is still to the left of column 1.</p>';}
+  else{v.className='verdict info';v.innerHTML='<span class="pill info">det &lt; 0</span><p style="margin:6px 0 0">Every area is multiplied by '+fx(-det)+', and space is flipped like a mirror image: the columns have crossed over.</p>';}}
+handles(PA,[{get:()=>A1.c1,set:(x,y)=>A1.c1=[snap(x),snap(y)]},{get:()=>A1.c2,set:(x,y)=>A1.c2=[snap(x),snap(y)]}],drawA);onShow['det']=drawA;
+
+/* ---------- 2 eigen-hunter ---------- */
+const MB=[['Class matrix',[2,1,1,2]],['Problem 3',[4,1,2,3]],['Shear',[1,1,0,1]],['Quarter turn',[0,-1,1,0]]];
+const B2={v:[2,0.5],k:0,show:false},PB=Plot($('#cvB'),VIEW);
+presets('#preB',MB,i=>{B2.k=i;B2.show=false;drawB();});
+$('#btnB').onclick=()=>{B2.show=!B2.show;drawB();};
+function drawB(){const A=MB[B2.k][1],v=B2.v,w=mv(A,v),E=eig2(A),cr=v[0]*w[1]-v[1]*w[0],nz=len(v)>1e-9,par=nz&&Math.abs(cr)<1e-9;
+  [...$('#preB').children].forEach((b,i)=>b.classList.toggle('primary',i===B2.k));$('#btnB').textContent=B2.show?'Hide eigen-lines':'Show eigen-lines';
+  $('#mxB').innerHTML=mxHTML([[A[0],A[1]],[A[2],A[3]]].map(r=>r.map(fx)));
+  PB.begin();PB.grid(1,'','');
+  PB.clip(()=>{if(B2.show&&E.real){PB.line(E.v1[1],-E.v1[0],0,css('--good'),3,[10,7]);if(Math.abs(E.v1[0]*E.v2[1]-E.v1[1]*E.v2[0])>1e-6)PB.line(E.v2[1],-E.v2[0],0,css('--good'),3,[10,7]);}
+    PB.arrow(0,0,w[0],w[1],par?css('--good'):css('--gold'),4.5);PB.arrow(0,0,v[0],v[1],css('--steel'),4.5);});
+  knob(PB,v[0],v[1],css('--steel'));PB.text('v',v[0],v[1],css('--steel'),'left',13,-8);PB.text('Av',w[0],w[1],css('--gold'),'left',10,16);
+  const ang=nz&&len(w)>1e-9?Math.acos(clamp(dot(v,w)/(len(v)*len(w)),-1,1))*180/Math.PI:0;
+  $('#rdB').innerHTML='<span class="c1">v = '+pt(v[0],v[1])+'</span><br><span class="c2">Av = ('+fx(A[0])+'·'+fx(v[0])+' + '+fx(A[1])+'·'+fx(v[1])+', '+fx(A[2])+'·'+fx(v[0])+' + '+fx(A[3])+'·'+fx(v[1])+')<br>&nbsp;&nbsp;&nbsp;= '+pt(w[0],w[1])+'</span><br>A turned v by <b>'+fx(Math.round(ang*10)/10)+'°</b>';
+  const vv=$('#vB');
+  if(par){const lam=Math.abs(v[0])>1e-9?w[0]/v[0]:w[1]/v[1];vv.className='verdict good';vv.innerHTML='<span class="pill good">Eigenvector found</span><p style="margin:6px 0 0">Av = '+fx(lam)+' · v. So v is an eigenvector and <b>λ = '+fx(lam)+'</b>.</p>';}
+  else if(!E.real){vv.className='verdict info';vv.innerHTML='<span class="pill info">No real eigenvector</span><p style="margin:6px 0 0">This matrix turns every vector by 90°. v and Av can never lie on one line.</p>';}
+  else{vv.className='verdict bad';vv.innerHTML='<span class="pill bad">Not an eigenvector</span><p style="margin:6px 0 0">v and Av point in different directions. Keep dragging until they line up.</p>';}}
+handles(PB,[{get:()=>B2.v,set:(x,y)=>B2.v=[clamp(snap(x),-3,3),clamp(snap(y),-3,3)]}],drawB);onShow['eig']=drawB;
+
+/* ---------- 3 characteristic polynomial ---------- */
+const VC={x0:-5,x1:9,y0:-14,y1:20},PC=Plot($('#cvC'),VC);
+function drawC(){const A=[1,2,3,4].map(i=>+$('#sC'+i).value);[1,2,3,4].forEach((i,j)=>$('#oC'+i).textContent=fx(A[j]));
+  const E=eig2(A),t=E.t,d=E.d,pf=l=>l*l-t*l+d;$('#mxC').innerHTML=mxHTML([[fx(A[0]),fx(A[1])],[fx(A[2]),fx(A[3])]]);
+  PC.begin();PC.grid(2,'λ','p(λ)');
+  PC.clip(()=>{const pts=[];for(let l=VC.x0;l<=VC.x1+1e-9;l+=0.05)pts.push([l,pf(l)]);path(PC,pts,css('--steel'),4,false);});
+  if(E.real){PC.dot(E.l1,0,css('--bad'),9);PC.dot(E.l2,0,css('--bad'),9);PC.text('λ = '+fx(E.l1),E.l1,0,css('--bad'),'left',10,-12);if(Math.abs(E.l1-E.l2)>1e-9)PC.text('λ = '+fx(E.l2),E.l2,0,css('--bad'),'right',-10,-12);}
+  const sg=x=>(x<0?' − '+fx(-x):' + '+fx(x));
+  $('#rdC').innerHTML='tr A = '+fx(A[0])+' + '+fx(A[3])+' = <b>'+fx(t)+'</b><br>det A = ('+fx(A[0])+')('+fx(A[3])+') − ('+fx(A[1])+')('+fx(A[2])+') = <b>'+fx(d)+'</b><br>λ² '+(t<0?'+ '+fx(-t):'− '+fx(t))+'λ'+sg(d)+' = 0'+(E.real?'<br><span class="cb">λ = <b>'+fx(E.l1)+'</b> and <b>'+fx(E.l2)+'</b></span>':'<br>discriminant = '+fx(E.D)+' &lt; 0');
+  const v=$('#vC');
+  if(!E.real){v.className='verdict info';v.innerHTML='<span class="pill info">No real eigenvalues</span><p style="margin:6px 0 0">The curve never reaches zero. The roots are complex numbers: this matrix turns every real vector.</p>';}
+  else{const rep=Math.abs(E.l1-E.l2)<1e-9;v.className='verdict good';v.innerHTML='<span class="pill good">'+(rep?'Repeated eigenvalue':'Two eigenvalues')+'</span><p class="mono" style="margin:6px 0 0">sum: '+fx(E.l1)+' + '+fx(E.l2)+' = '+fx(E.l1+E.l2)+' = tr A<br>product: '+fx(E.l1)+' · '+fx(E.l2)+' = '+fx(r2(E.l1*E.l2))+' = det A</p>'+(Math.abs(d)<1e-9?'<p style="margin:6px 0 0">One eigenvalue is 0, so A is singular.</p>':'');}}
+[1,2,3,4].forEach(i=>bind('#sC'+i,0,drawC));onShow['char']=drawC;
+
+/* ---------- 4 symmetric and PD ---------- */
+const VD={x0:-5.6,x1:5.6,y0:-4.4,y1:4.4},PD=Plot($('#cvD'),VD);
+function drawD(){const a=+$('#sDa').value,b=+$('#sDb').value,c=+$('#sDc').value,A=[a,b,b,c],E=eig2(A);
+  $('#oDa').textContent=fx(a);$('#oDb').textContent=fx(b);$('#oDc').textContent=fx(c);$('#mxD').innerHTML=mxHTML([[fx(a),fx(b)],[fx(b),fx(c)]]);
+  PD.begin();PD.grid(1,'','');
+  PD.clip(()=>{const C=circ();path(PD,C,css('--muted'),2,false,[6,6]);path(PD,C.map(p=>mv(A,p)),css('--gold'),4,true);
+    PD.arrow(0,0,E.l1*E.v1[0],E.l1*E.v1[1],css('--good'),4.5);PD.arrow(0,0,E.l2*E.v2[0],E.l2*E.v2[1],css('--bad'),4.5);});
+  $('#rdD').innerHTML='tr A = '+fx(a+c)+',&nbsp; det A = '+fx(a*c-b*b)+'<br><span class="c3">λ₁ = <b>'+fx(E.l1)+'</b>,&nbsp; v₁ = '+pt(E.v1[0],E.v1[1])+'</span><br><span class="cb">λ₂ = <b>'+fx(E.l2)+'</b>,&nbsp; v₂ = '+pt(E.v2[0],E.v2[1])+'</span><br>v₁ · v₂ = '+fx(r2(dot(E.v1,E.v2)));
+  const v=$('#vD'),t1=E.l1>1e-9&&E.l2>1e-9,row=(g,t)=>'<div style="margin-top:6px"><span class="pill '+(g?'good':'bad')+'">'+(g?'pass':'fail')+'</span> '+t+'</div>';
+  const semi=!t1&&E.l2>-1e-9;
+  v.className='verdict '+(t1?'good':'bad');v.innerHTML='<span class="pill '+(t1?'good':'bad')+'">'+(t1?'Positive definite':(semi?'Only semi-definite':'Not positive definite'))+'</span>'+row(t1,'Eigenvalues: '+fx(E.l1)+' and '+fx(E.l2)+(t1?' are both &gt; 0':' are not both &gt; 0'))+row(a>0&&a*c-b*b>0,'Quick test: a = '+fx(a)+', ac − b² = '+fx(a*c-b*b))+row(a>0&&c-b*b/a>0,'Cholesky '+(a>0&&c-b*b/a>0?'runs to the end':'breaks'));}
+['#sDa','#sDb','#sDc'].forEach(i=>bind(i,0,drawD));onShow['sym']=drawD;
+
+/* ---------- 5 Cholesky ---------- */
+presets('#preE',[['Class example',[4,2,5]],['Breaks',[1,2,1]],['Try-it problem',[9,3,5]]],i=>{const p=[[4,2,5],[1,2,1],[9,3,5]][i];$('#sEa').value=p[0];$('#sEb').value=p[1];$('#sEc').value=p[2];drawE();});
+function drawE(){const a=+$('#sEa').value,b=+$('#sEb').value,c=+$('#sEc').value;
+  $('#oEa').textContent=fx(a);$('#oEb').textContent=fx(b);$('#oEc').textContent=fx(c);$('#mxE').innerHTML=mxHTML([[fx(a),fx(b)],[fx(b),fx(c)]]);
+  const st=(n,h,body,ok)=>'<div class="verdict '+(ok===null?'':(ok?'good':'bad'))+'" style="margin:0"><span class="pill '+(ok===null?'info':(ok?'good':'bad'))+'">Step '+n+' · '+h+'</span><p class="mono" style="margin:8px 0 0;font-size:16px;line-height:1.8">'+body+'</p></div>';
+  let h='',ok=true,l11,l21,l22;
+  if(a>0){l11=Math.sqrt(a);h+=st(1,'top-left','l₁₁² = '+fx(a)+'<br>l₁₁ = √'+fx(a)+' = <b>'+fx(l11)+'</b>',true);}
+  else{ok=false;h+=st(1,'top-left','l₁₁² = '+fx(a)+'<br>No positive square root. The recipe stops here.',false);}
+  if(ok){l21=b/l11;h+=st(2,'bottom-left','l₁₁ · l₂₁ = '+fx(b)+'<br>l₂₁ = '+fx(b)+' / '+fx(l11)+' = <b>'+fx(l21)+'</b>',true);
+    const rem=c-l21*l21;
+    if(rem>1e-9){l22=Math.sqrt(rem);h+=st(3,'bottom-right','l₂₁² + l₂₂² = '+fx(c)+'<br>l₂₂² = '+fx(c)+' − '+fx(l21*l21)+' = '+fx(rem)+'<br>l₂₂ = <b>'+fx(l22)+'</b>',true);}
+    else{ok=false;h+=st(3,'bottom-right','l₂₁² + l₂₂² = '+fx(c)+'<br>l₂₂² = '+fx(c)+' − '+fx(l21*l21)+' = '+fx(rem)+'<br>No positive square root. The recipe stops here.',false);}}
+  $('#stepsE').innerHTML=h;const v=$('#vE');
+  if(ok){$('#resE').innerHTML='<span class="mono big">L =</span>'+mxHTML([[fx(l11),'0'],[fx(l21),fx(l22)]])+'<span class="mono big">Lᵀ =</span>'+mxHTML([[fx(l11),fx(l21)],['0',fx(l22)]]);
+    v.className='verdict good';v.innerHTML='<span class="pill good">A = LLᵀ: positive definite</span><p class="mono" style="margin:8px 0 0">check bottom-right: '+fx(l21*l21)+' + '+fx(l22*l22)+' = '+fx(r2(l21*l21+l22*l22))+'<br>det A = (l₁₁ · l₂₂)² = '+fx(r2(l11*l11*l22*l22))+'<br>ad − b² = '+fx(a*c-b*b)+'</p>';}
+  else{$('#resE').innerHTML='';v.className='verdict bad';v.innerHTML='<span class="pill bad">No Cholesky factor</span><p style="margin:6px 0 0">A is not positive definite. Quick test: a = '+fx(a)+', ac − b² = '+fx(a*c-b*b)+'.</p>';}}
+['#sEa','#sEb','#sEc'].forEach(i=>bind(i,0,drawE));onShow['chol']=drawE;
+
+/* ---------- 6 power method ---------- */
+const MF=[['Class matrix',[2,1,1,2]],['Problem 3',[4,1,2,3]],['Close eigenvalues',[2,1,1,3]]];
+const F6={k:0,x0:[1,0],hist:[]},VF={x0:-1.75,x1:1.75,y0:-1.375,y1:1.375},PF=Plot($('#cvF'),VF);
+const nrm=v=>{const n=len(v)||1;return [v[0]/n,v[1]/n];};
+presets('#preF',MF,i=>{F6.k=i;F6.hist=[];drawF();});
+$('#btnF1').onclick=()=>{const A=MF[F6.k][1],cur=F6.hist.length?F6.hist[F6.hist.length-1]:nrm(F6.x0);F6.hist.push(nrm(mv(A,cur)));if(F6.hist.length>40)F6.hist.shift();drawF();};
+$('#btnF2').onclick=()=>{F6.hist=[];drawF();};
+function drawF(){const A=MF[F6.k][1],E=eig2(A),x0=nrm(F6.x0),all=[x0].concat(F6.hist),cur=all[all.length-1],Ac=mv(A,cur),ray=dot(cur,Ac);
+  [...$('#preF').children].forEach((b,i)=>b.classList.toggle('primary',i===F6.k));$('#mxF').innerHTML=mxHTML([[A[0],A[1]],[A[2],A[3]]].map(r=>r.map(fx)));
+  PF.begin();PF.grid(0.5,'','');
+  PF.clip(()=>{path(PF,circ(),css('--line'),2,false,[6,6]);PF.line(E.v1[1],-E.v1[0],0,css('--good'),3,[10,7]);
+    all.slice(0,-1).forEach(p=>PF.arrow(0,0,p[0],p[1],css('--muted'),2));PF.arrow(0,0,cur[0],cur[1],css('--steel'),5);});
+  if(!F6.hist.length)knob(PF,x0[0],x0[1],css('--steel'));
+  PF.text(F6.hist.length?'x after '+F6.hist.length+' step'+(F6.hist.length>1?'s':''):'x₀ (drag me)',cur[0],cur[1],css('--steel'),'left',13,-10);
+  const al=Math.abs(cur[0]*E.v1[1]-cur[1]*E.v1[0]);
+  $('#rdF').innerHTML='steps so far: <b>'+F6.hist.length+'</b><br><span class="c1">x = '+pt(cur[0],cur[1])+'</span><br>Ax = '+pt(Ac[0],Ac[1])+'<br><span class="c3">estimate of λ = x · Ax = <b>'+(Math.round(ray*1000)/1000)+'</b></span><br>true values: λ₁ = '+fx(E.l1)+', λ₂ = '+fx(E.l2);
+  const v=$('#vF');
+  if(al<0.005&&F6.hist.length){v.className='verdict good';v.innerHTML='<span class="pill good">Settled</span><p style="margin:6px 0 0">x now lies on the dominant eigen-line, and the estimate matches λ₁ = '+fx(E.l1)+'.</p>';}
+  else{v.className='verdict info';v.innerHTML='<span class="pill info">'+(F6.hist.length?'Still turning':'Ready')+'</span><p style="margin:6px 0 0">'+(F6.hist.length?'Each step shrinks the unwanted part by the factor λ₂/λ₁ = '+fx(E.l2/E.l1)+'.':'Press “Multiply by A” a few times.')+'</p>';}}
+handles(PF,[{get:()=>nrm(F6.x0),set:(x,y)=>{if(!F6.hist.length&&(x||y))F6.x0=nrm([Math.round(x*10)/10,Math.round(y*10)/10]);}}],drawF);onShow['power']=drawF;
+
+/* ---------- 7 quiz ---------- */
+const QZ=[
+ {q:'The determinant of the matrix with rows (3, 1), (1, 2) is',o:['5','6','7','1'],a:0,w:'ad '+M+' bc = 3·2 '+M+' 1·1 = 5. The unit square becomes a parallelogram of area 5.'},
+ {q:'A is 3 × 3 with det A = 2. Then det(2A) is',o:['4','8','16','6'],a:2,w:'Each of the three rows is doubled, so the factor is 2³ = 8, and 8 · 2 = 16.'},
+ {q:'The eigenvalues of the matrix with rows (4, 1), (2, 3) are',o:['5 and 2','4 and 3','7 and 10','1 and 6'],a:0,w:'tr = 7 and det = 10, so λ² '+M+' 7λ + 10 = 0, which gives λ = 5 and λ = 2.'},
+ {q:'A 2 × 2 matrix has eigenvalues 3 and '+M+'1. Its trace and determinant are',o:['2 and '+M+'3','4 and 3',M+'3 and 2','2 and 3'],a:0,w:'Trace is the sum: 3 + ('+M+'1) = 2. Determinant is the product: 3 · ('+M+'1) = '+M+'3.'},
+ {q:'The matrix with rows (3, 1), (0, 3) has eigenvalue 3 with',o:['algebraic 2, geometric 2','algebraic 2, geometric 1','algebraic 1, geometric 1','algebraic 1, geometric 2'],a:1,w:'3 is a double root. But A '+M+' 3I has rows (0, 1), (0, 0), which leaves only the direction (1, 0).'},
+ {q:'A symmetric matrix is positive definite exactly when',o:['all its entries are positive','its determinant is positive','all its eigenvalues are positive','its trace is positive'],a:2,w:'Rows (1, 2), (2, 1) has all entries positive but eigenvalues 3 and '+M+'1. Only the eigenvalue test (or Cholesky) decides.'},
+ {q:'The Cholesky factor L of the matrix with rows (9, 3), (3, 5) has rows',o:['(3, 0), (1, 2)','(3, 1), (0, 2)','(9, 0), (3, 5)','(3, 0), (3, 2)'],a:0,w:'l₁₁ = √9 = 3, l₂₁ = 3/3 = 1, l₂₂ = √(5 '+M+' 1) = 2. L is lower triangular.'}];
+
+const got={};
+function drawQuiz(){$('#quiz').innerHTML=QZ.map((q,i)=>'<div class="card q"><h3>'+(i+1)+'. '+q.q+'</h3><div class="opts">'+q.o.map((o,j)=>'<button class="opt" data-q="'+i+'" data-j="'+j+'">'+o+'</button>').join('')+'</div><div class="why" id="why'+i+'"></div></div>').join('');
+  $$('.opt').forEach(b=>b.onclick=()=>{const i=+b.dataset.q,j=+b.dataset.j,q=QZ[i],ok=j===q.a;if(!(i in got))got[i]=ok;
+    $$('.opt[data-q="'+i+'"]').forEach(x=>{x.classList.remove('wrong');if(+x.dataset.j===q.a&&ok)x.classList.add('right');});if(!ok)b.classList.add('wrong');
+    $('#why'+i).innerHTML=(ok?'<b class="c3">Correct.</b> ':'<b class="cb">Not quite. Try again.</b> ')+(ok?q.w:'');score();});score();}
+function score(){const n=Object.keys(got).length,r=Object.values(got).filter(Boolean).length;
+  $('#score').innerHTML=n?'<b>First-try score: '+r+' of '+QZ.length+'.</b> '+(n<QZ.length?(QZ.length-n)+' still to answer.':(r===QZ.length?'Clean sweep. You are ready for Contact Session 5.':'Revisit the chapters for the ones you missed, then try the eigen-hunter once more.')):'Your first-try score appears here.';}
+drawQuiz();
+
+/* ---------- start ---------- */
+let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>(onShow[ids[cur]]||(()=>{}))(),120);});
+if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>(onShow[ids[cur]]||(()=>{}))());
+new MutationObserver(()=>(onShow[ids[cur]]||(()=>{}))()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+go(Math.max(0,ids.indexOf(location.hash.slice(1))),true);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>(onShow[ids[cur]]||(()=>{}))());
+</script>
+</body>
+</html>

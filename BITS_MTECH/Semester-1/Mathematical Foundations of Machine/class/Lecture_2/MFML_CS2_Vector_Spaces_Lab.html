@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MFML Vector Spaces Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one chapter on screen at a time. Big live picture on the left, controls and plain words on the right. */
+:root{
+  --bg:#F3F5FB; --surface:#FFFFFF; --stage:#FBFCFF; --ink:#141B3C; --muted:#5A6384; --line:#DADFEE;
+  --head:#17224F; --steel:#3A6DB5; --gold:#C98A0A; --good:#1C8556; --bad:#C4362C;
+  --on-accent:#FFFFFF; --hero:#17224F; --hero-ink:#FFFFFF; --hero-accent:#FFD866;
+  --f-display:"Fraunces",Georgia,serif; --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A0F22; --surface:#131A36; --stage:#0F1630; --ink:#E8ECF9; --muted:#9BA5C6; --line:#2A345C;
+    --head:#DCE3FF; --steel:#7FAAEC; --gold:#F1BC42; --good:#52CB95; --bad:#F27F74;
+    --on-accent:#0A0F22; --hero:#1B2658; --hero-ink:#FFFFFF; --hero-accent:#FFD866; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0A0F22; --surface:#131A36; --stage:#0F1630; --ink:#E8ECF9; --muted:#9BA5C6; --line:#2A345C;
+  --head:#DCE3FF; --steel:#7FAAEC; --gold:#F1BC42; --good:#52CB95; --bad:#F27F74;
+  --on-accent:#0A0F22; --hero:#1B2658; --hero-ink:#FFFFFF; --hero-accent:#FFD866; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.5}
+h1,h2,h3{font-family:var(--f-display);color:var(--head);text-wrap:balance;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px}
+.brand{font-family:var(--f-display);font-weight:700;color:var(--head);font-size:18px;white-space:nowrap}
+.brand small{display:block;font-family:var(--f-body);font-weight:600;font-size:12px;color:var(--muted);letter-spacing:.02em}
+.tabs{display:flex;gap:6px;overflow-x:auto;flex:1;padding:2px}
+.tab{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;color:var(--muted);display:flex;gap:7px;align-items:center}
+.tab b{font-family:var(--f-mono);font-size:12px;color:var(--steel)}
+.tab[aria-current="true"]{background:var(--head);color:var(--bg);border-color:var(--head)}
+.tab[aria-current="true"] b{color:var(--hero-accent)}
+:root[data-theme="dark"] .tab[aria-current="true"] b{color:var(--gold)}
+.tab.done b::after{content:" ✓";color:var(--good)}
+.bar{height:3px;background:var(--line)}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--steel));width:0;transition:width .3s}
+
+/* chapter */
+.chapter{display:none;padding:26px 0 40px}
+.chapter.on{display:block}
+.kicker{font-family:var(--f-mono);font-size:13px;color:var(--steel);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.chapter h2{font-size:clamp(28px,4vw,40px);line-height:1.12;margin:4px 0 8px}
+.lede{max-width:65ch;color:var(--ink);font-size:18px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.stage{background:var(--stage);border:1px solid var(--line);border-radius:16px;padding:12px;position:relative;overflow:hidden}
+.stage canvas{display:block;width:100%;height:auto;touch-action:none;border-radius:10px}
+.panel{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h3{font-size:19px;margin-bottom:6px}
+.card p{margin:6px 0}
+.hint{color:var(--muted);font-size:15px}
+.notice{background:var(--hero);color:var(--hero-ink);border-radius:14px;padding:14px 18px;margin-top:18px;font-size:18px}
+.notice b{color:var(--hero-accent)}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}
+.btn:hover{border-color:var(--steel)}
+.btn.primary{background:var(--steel);border-color:var(--steel);color:var(--on-accent)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--on-accent)}
+.btn.small{padding:6px 11px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-weight:700;font-size:15px;border:1.5px solid currentColor}
+.pill.good{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+.pill.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.pill.info{color:var(--steel);background:color-mix(in srgb,var(--steel) 12%,transparent)}
+.pill.wait{color:var(--muted)}
+/* sliders */
+.slider{display:grid;grid-template-columns:minmax(90px,auto) 1fr 52px;gap:10px;align-items:center;margin:6px 0}
+.slider label{font-weight:600}
+.slider output{font-family:var(--f-mono);font-weight:700;text-align:right;color:var(--head)}
+input[type=range]{width:100%;accent-color:var(--steel)}
+/* receipts */
+.bill{border-radius:12px;padding:12px 14px;border:1.5px solid var(--line);background:var(--surface);display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.bill .who{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.bill .tot{font-family:var(--f-mono);font-size:24px;font-weight:700;grid-row:span 2;text-align:right}
+.bill .tot small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.bill.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--surface))}
+.bill .meter{grid-column:1/-1;height:8px;border-radius:99px;background:var(--line);position:relative;overflow:hidden}
+.bill .meter i{position:absolute;inset:0 auto 0 0;border-radius:99px;transition:width .15s}
+.c1{color:var(--steel)}.c2{color:var(--gold)}.c3{color:var(--good)}.cb{color:var(--bad)}
+/* matrices */
+.mx{display:inline-grid;position:relative;padding:4px 14px;gap:2px 4px;vertical-align:middle;font-family:var(--f-mono);font-weight:500;font-variant-numeric:tabular-nums}
+.mx::before,.mx::after{content:"";position:absolute;top:0;bottom:0;width:9px;border:2.5px solid var(--head)}
+.mx::before{left:0;border-right:0}.mx::after{right:0;border-left:0}
+.mx span,.mx input{min-width:2.1em;text-align:center;padding:5px 4px;border-radius:7px;transition:background .2s}
+.mx input{width:2.5em;min-width:0;border:1px solid var(--line);background:var(--surface)}
+.eq{font-family:var(--f-mono);font-size:19px;line-height:2}
+.eq .k{padding:2px 5px;border-radius:6px;cursor:pointer;border-bottom:2px dotted var(--muted)}
+.hl{background:color-mix(in srgb,var(--gold) 40%,transparent)!important}
+.hlr{background:color-mix(in srgb,var(--steel) 28%,transparent)}
+.hlc{background:color-mix(in srgb,var(--gold) 32%,transparent)}
+.hlx{background:color-mix(in srgb,var(--bad) 26%,transparent)}
+.big{font-size:22px}
+/* lab */
+.lab-matrix{display:grid;gap:4px;font-family:var(--f-mono);font-size:21px;font-variant-numeric:tabular-nums;align-items:center;justify-content:center;padding:14px 8px}
+.lab-matrix .rl{color:var(--muted);font-size:14px;font-weight:700;padding-right:8px}
+.lab-matrix .c{min-width:64px;text-align:center;padding:9px 6px;border-radius:9px;background:color-mix(in srgb,var(--line) 35%,transparent);transition:background .35s,transform .35s}
+.lab-matrix .c.piv{background:color-mix(in srgb,var(--gold) 45%,transparent);font-weight:700}
+.lab-matrix .c.zero{color:var(--muted)}
+.lab-matrix .c.aug{margin-left:12px;box-shadow:-9px 0 0 -7px var(--muted)}
+.lab-matrix .c.flash{background:color-mix(in srgb,var(--steel) 45%,transparent);transform:scale(1.06)}
+.lab-matrix .c.tgt{outline:2.5px dashed var(--bad);outline-offset:-2px}
+.lab-eqs{font-family:var(--f-mono);font-size:16px;color:var(--muted);text-align:center;line-height:1.7;border-top:1px dashed var(--line);padding-top:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:7px 12px;font-weight:700;cursor:pointer;font-size:14px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--head);color:var(--bg)}
+select,.num{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;font-family:var(--f-mono)}
+.num{width:74px;text-align:center}
+.opline{font-family:var(--f-mono);font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.log{font-family:var(--f-mono);font-size:14px;max-height:120px;overflow:auto;margin:0;padding-left:22px;color:var(--muted)}
+.verdict{border-radius:12px;padding:12px 14px;border:1.5px dashed var(--line)}
+.verdict.good{border:1.5px solid var(--good);background:color-mix(in srgb,var(--good) 10%,var(--surface))}
+.verdict.bad{border:1.5px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
+.verdict.info{border:1.5px solid var(--steel);background:color-mix(in srgb,var(--steel) 10%,var(--surface))}
+.verdict .sol{font-family:var(--f-mono);font-weight:700;font-size:17px;margin-top:6px;color:var(--head)}
+.tip{border-left:0;background:color-mix(in srgb,var(--gold) 14%,var(--surface));border-radius:10px;padding:9px 12px;font-size:15.5px}
+/* quiz */
+.q{margin-bottom:14px}.q h3{font-family:var(--f-body);font-size:18px;font-weight:700}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
+.opt{text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 12px;cursor:pointer;font-weight:600}
+.opt.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--surface))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
+.why{font-size:15.5px;color:var(--muted);margin-top:6px;min-height:1.4em}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:s}
+.steps div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.steps div::before{counter-increment:s;content:counter(s);font-family:var(--f-mono);font-weight:700;color:var(--on-accent);background:var(--steel);border-radius:50%;width:26px;height:26px;display:inline-grid;place-items:center;margin-bottom:6px}
+.steps b{display:block;color:var(--head);font-family:var(--f-display);font-size:18px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;font-weight:600;padding:8px 4px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#three{width:100%;aspect-ratio:4/3;border-radius:10px;overflow:hidden;touch-action:none;cursor:grab}
+#three canvas{width:100%!important;height:100%!important;display:block}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+details summary{color:var(--steel)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Vector Spaces Lab<small>MFML · Contact Session 2</small></div>
+    <nav class="tabs" id="tabs" aria-label="Chapters"></nav>
+  </div>
+  <div class="bar"><i id="prog"></i></div>
+</header>
+
+<main class="wrap">
+
+<section class="chapter" id="ch-vectors" data-name="Add and scale">
+  <div class="kicker">Chapter 1 · Two operations</div>
+  <h2>A vector is anything you can add and scale</h2>
+  <p class="lede">Drag the tips of u and v. Adding means walking u, then walking v. Scaling stretches, shrinks or flips. Everything in this session is built from these two moves.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvA" width="800" height="640" aria-label="Two draggable vectors, their sum and a scaled copy"></canvas>
+      <div class="legend"><span><i style="background:var(--steel)"></i>u</span><span><i style="background:var(--gold)"></i>v</span><span><i style="background:var(--bad)"></i>u + v</span><span><i style="background:var(--good)"></i>c·u</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>Live numbers</h3><div class="eq" id="rdA" style="font-size:17px;line-height:1.8"></div></div>
+      <div class="card"><h3>Scale u</h3>
+        <div class="slider"><label for="sAc">c</label><input type="range" id="sAc" min="-2" max="2" step="0.25" value="1.5"><output id="oAc"></output></div>
+        <p class="hint" id="sayA"></p></div>
+      <div class="card"><h3>Try this</h3><p>Make u + v land exactly on (0, 0). What must v be? That vector is the inverse of u.</p></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> A house described as (1200 sq ft, 3 rooms, 10 years) is a vector too. If you can add two of them and scale one, the same rules apply.</div>
+</section>
+
+<section class="chapter" id="ch-subspace" data-name="Subspace test">
+  <div class="kicker">Chapter 2 · The playground</div>
+  <h2>Can you ever leave the set?</h2>
+  <p class="lede">A subspace is a set you cannot escape by adding or scaling. Pick a set. Drag u and v inside it, slide c, and watch the three checks.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvB" width="800" height="640" aria-label="A set in the plane with two draggable vectors inside it"></canvas>
+      <div class="legend"><span><i style="background:var(--steel)"></i>u</span><span><i style="background:var(--gold)"></i>v</span><span><i style="background:var(--bad)"></i>u + v</span><span><i style="background:var(--good)"></i>c·u</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>Choose a set</h3>
+        <div class="seg" id="setB" style="flex-wrap:wrap"></div>
+        <div class="slider" style="margin-top:12px"><label for="sBc">c</label><input type="range" id="sBc" min="-2" max="2" step="0.25" value="1.5"><output id="oBc"></output></div></div>
+      <div class="card"><h3>The three checks</h3><div id="chkB" style="display:grid;gap:8px"></div></div>
+      <div class="verdict" id="vB" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> Every subspace passes through the origin. One failed check is enough to rule a set out: no zero vector, a sum that escapes, or a scaled copy that escapes.</div>
+</section>
+
+<section class="chapter" id="ch-span" data-name="Span">
+  <div class="kicker">Chapter 3 · The mix</div>
+  <h2>Span: everything two vectors can build</h2>
+  <p class="lede">Choose how much of v₁ and v₂ to mix and try to land on the star. The faint dots show other mixes. Then drag v₂ until it is parallel to v₁ and see what the dots do.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvC" width="800" height="640" aria-label="Linear combinations of two draggable vectors"></canvas>
+      <div class="legend"><span><i style="background:var(--steel)"></i>c₁·v₁</span><span><i style="background:var(--gold)"></i>c₂·v₂</span><span><i style="background:var(--bad);border-radius:50%"></i>target</span><span><i style="background:var(--good);border-radius:50%;opacity:.5"></i>reachable mixes</span></div></div>
+    <div class="panel">
+      <div class="card">
+        <div class="eq" id="eqC" style="font-size:17px;line-height:1.7;text-align:center"></div>
+        <div class="slider"><label for="sC1" class="c1">c₁</label><input type="range" id="sC1" min="-3" max="3" step="0.25" value="1"><output id="oC1"></output></div>
+        <div class="slider"><label for="sC2" class="c2">c₂</label><input type="range" id="sC2" min="-3" max="3" step="0.25" value="1"><output id="oC2"></output></div>
+        <div class="row" style="margin-top:8px"><button class="btn small" id="newC">New target</button><button class="btn small" id="parC">Make v₂ parallel to v₁</button><button class="btn small" id="resC">Reset vectors</button></div>
+      </div>
+      <div class="verdict" id="vC" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> Two vectors in different directions reach every point of the plane. Two parallel vectors reach only a line: the second one adds nothing new. That second vector is a passenger.</div>
+</section>
+
+<section class="chapter" id="ch-independence" data-name="Independence in 3D">
+  <div class="kicker">Chapter 4 · No passengers</div>
+  <h2>Three vectors in 3D: do they really fill space?</h2>
+  <p class="lede">Type three vectors as the columns of a matrix. Drag the picture to rotate. If one vector can be built from the others, all three lie flat in one plane.</p>
+  <div class="grid">
+    <div class="stage"><div id="three" aria-label="Three vectors in 3D. Drag to rotate."></div>
+      <div class="legend"><span><i style="background:var(--steel)"></i>v₁</span><span><i style="background:var(--gold)"></i>v₂</span><span><i style="background:var(--good)"></i>v₃</span><span><i style="background:var(--bad);opacity:.5"></i>what they span</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>Vectors as columns</h3>
+        <div class="row" style="justify-content:center;gap:18px">
+          <div class="mono" id="inD"></div><span class="big mono">→</span><div class="mono" id="rrD"></div></div>
+        <p class="hint" style="text-align:center;margin:4px 0 8px">your matrix &nbsp;→&nbsp; its reduced staircase (RREF)</p>
+        <div class="seg" id="preD" style="flex-wrap:wrap"></div>
+        <div class="slider" style="margin-top:12px"><label for="sDh">Lift v₃ by</label><input type="range" id="sDh" min="-2" max="2" step="0.5" value="0"><output id="oDh"></output></div>
+        <p class="hint">The slider adds to the third entry of v₃, pushing it out of the plane of v₁ and v₂.</p>
+      </div>
+      <div class="verdict" id="vD" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> The pivot test and the picture agree. A pivot in every column means three independent directions and a solid box. A column without a pivot is a passenger, and the RREF shows its recipe.</div>
+</section>
+
+<section class="chapter" id="ch-basis" data-name="Basis and coordinates">
+  <div class="kicker">Chapter 5 · The smallest full toolkit</div>
+  <h2>A basis gives every point one address</h2>
+  <p class="lede">Drag the basis vectors b₁ and b₂ and the point p. The tilted grid is the map drawn by your basis. The address of p is how many steps of each basis vector it takes to reach it.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvE" width="800" height="640" aria-label="A skew grid made by two basis vectors and a point with its coordinates"></canvas>
+      <div class="legend"><span><i style="background:var(--steel)"></i>c₁·b₁</span><span><i style="background:var(--gold)"></i>c₂·b₂</span><span><i style="background:var(--bad);border-radius:50%"></i>p</span></div></div>
+    <div class="panel">
+      <div class="card"><h3>Pick a basis</h3>
+        <div class="row"><button class="btn small" data-e="1,0,0,1">Standard</button><button class="btn small" data-e="1,1,1,-1">Tilted</button><button class="btn small" data-e="2,1,-1,2">Rotated</button><button class="btn small" data-e="2,1,4,2">Parallel pair</button></div>
+        <div class="eq" id="eqE" style="font-size:17px;line-height:1.8;margin-top:8px"></div></div>
+      <div class="verdict" id="vE" aria-live="polite"></div>
+      <div class="card"><h3>Dimension</h3><p>Any basis of this plane has exactly two vectors. One is too few: you only get a line. Three is too many: one becomes a passenger. That fixed count, 2, is the dimension.</p></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> The point p never moved, but its address changed with the basis. Spanning makes sure an address exists. Independence makes sure there is only one.</div>
+</section>
+
+<section class="chapter" id="ch-rank" data-name="Rank machine">
+  <div class="kicker">Chapter 6 · The count</div>
+  <h2>Rank machine: how many columns really matter</h2>
+  <p class="lede">Edit any number. The machine row-reduces instantly and marks the pivot columns. Pivot columns form a basis. The rest are passengers.</p>
+  <div class="row" style="margin-bottom:12px"><span class="hint">Matrix:</span><div class="seg" id="preF" style="flex-wrap:wrap"></div></div>
+  <div class="grid">
+    <div class="stage" style="padding:18px">
+      <div class="row" style="justify-content:center;gap:20px;align-items:flex-start">
+        <div><p class="hint" style="margin:0 0 6px;text-align:center" id="capF">Your matrix A</p><div class="mono big" id="inF"></div></div>
+        <div><p class="hint" style="margin:0 0 6px;text-align:center">RREF of A</p><div class="mono big" id="rrF"></div></div>
+      </div>
+      <div id="meterF" style="margin-top:18px"></div>
+      <div class="legend"><span><i style="background:color-mix(in srgb,var(--gold) 45%,transparent)"></i>pivot column: part of the basis</span><span><i style="background:color-mix(in srgb,var(--bad) 26%,transparent)"></i>passenger column</span></div>
+    </div>
+    <div class="panel">
+      <div class="verdict" id="vF" aria-live="polite"></div>
+      <div class="card"><h3>Column by column</h3><div id="colsF" style="display:grid;gap:6px"></div></div>
+      <div class="card"><h3>Facts that always hold</h3><p>rank ≤ min(rows, columns). Row rank equals column rank. A square matrix has an inverse exactly when its rank is full.</p></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> Load the houses data. Two columns both measure area, so three feature columns carry only two columns of information. A model cannot decide how to split the weight between them.</div>
+</section>
+
+<section class="chapter" id="ch-affine" data-name="Affine spaces">
+  <div class="kicker">Chapter 7 · Shifted subspaces</div>
+  <h2>Affine space: a subspace moved off the origin</h2>
+  <p class="lede">Drag the support point x₀ and the direction d. The dashed line U is the subspace of directions. The solid line L is the same line, carried to x₀.</p>
+  <div class="grid">
+    <div class="stage"><canvas id="cvG" width="800" height="640" aria-label="A line through the origin and a shifted copy of it"></canvas>
+      <div class="legend"><span><i style="background:var(--muted)"></i>U = span{d}</span><span><i style="background:var(--bad)"></i>L = x₀ + U</span><span><i style="background:var(--head)"></i>support point x₀</span></div></div>
+    <div class="panel">
+      <div class="card">
+        <div class="eq" id="eqG" style="font-size:17px;line-height:1.8"></div>
+        <div class="slider"><label for="sGt">t</label><input type="range" id="sGt" min="-3" max="3" step="0.25" value="1"><output id="oGt"></output></div>
+        <div class="row"><button class="btn small" id="zeroG">Move x₀ to the origin</button></div>
+      </div>
+      <div class="verdict" id="vG" aria-live="polite"></div>
+      <div class="card"><h3>Link to Session 1</h3><p>The solutions of Ax = b are one particular solution plus every solution of Ax = 0. That is x₀ + U: an affine space. It is a subspace only when b = 0.</p></div>
+    </div>
+  </div>
+  <div class="notice"><b>What to notice.</b> L is a subspace only when it passes through the origin. Otherwise it fails the first check: the zero vector is missing. It still has a dimension, the dimension of U.</div>
+</section>
+
+<section class="chapter" id="ch-check" data-name="Check yourself">
+  <div class="kicker">Chapter 8 · Check yourself</div>
+  <h2>Seven quick questions</h2>
+  <p class="lede">Answer each one. You get the reason straight away.</p>
+  <div id="quiz"></div>
+  <div class="card" id="score" aria-live="polite" style="margin:8px 0 18px"></div>
+  <h3 style="margin-bottom:10px">The chain of ideas</h3>
+  <div class="steps">
+    <div><b>Vector space</b>closed under adding and scaling.</div>
+    <div><b>Subspace</b>a vector space inside another. Must contain 0.</div>
+    <div><b>Span</b>everything the vectors can build.</div>
+    <div><b>Independence</b>no vector built from the others.</div>
+    <div><b>Basis</b>spans and is independent.</div>
+    <div><b>Dimension, rank</b>count the basis vectors, count the pivots.</div>
+  </div>
+  <div class="notice"><b>One tool for all of it.</b> Write the vectors as columns, row-reduce, and read the pivots.</div>
+</section>
+
+<div class="nav"><button class="btn" id="prev">Back</button><button class="btn primary" id="next">Next</button></div>
+<p class="hint" style="margin:18px 0 30px">Mathematical Foundations for Machine Learning (AIML ZC416) · Contact Session 2 · Saurabh</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const M='−'; // minus sign
+const num=v=>(v<0?M:'')+Math.abs(v);
+
+/* ---------- chapters & routing ---------- */
+const chapters=$$('.chapter'); const ids=chapters.map(c=>c.id.slice(3)); let cur=0; const seen=new Set();
+const tabs=$('#tabs');
+chapters.forEach((c,i)=>{const b=document.createElement('button');b.className='tab';b.innerHTML='<b>'+(i+1)+'</b>'+c.dataset.name;b.onclick=()=>go(i);tabs.appendChild(b);});
+const onShow={};
+function go(i,fromHash){
+  cur=Math.max(0,Math.min(chapters.length-1,i)); seen.add(cur);
+  chapters.forEach((c,j)=>c.classList.toggle('on',j===cur));
+  [...tabs.children].forEach((t,j)=>{t.setAttribute('aria-current',j===cur);t.classList.toggle('done',seen.has(j)&&j!==cur);});
+  tabs.children[cur].scrollIntoView({block:'nearest',inline:'center'});
+  $('#prog').style.width=((cur+1)/chapters.length*100)+'%';
+  $('#prev').disabled=cur===0; $('#next').textContent=cur===chapters.length-1?'Back to the start':'Next: '+(chapters[cur+1]?chapters[cur+1].dataset.name:'');
+  if(!fromHash){try{history.replaceState(null,'','#'+ids[cur]);}catch(e){location.hash=ids[cur];} window.scrollTo(0,0);}
+  (onShow[ids[cur]]||(()=>{}))();
+}
+$('#prev').onclick=()=>go(cur-1); $('#next').onclick=()=>go(cur===chapters.length-1?0:cur+1);
+window.addEventListener('hashchange',()=>{const i=ids.indexOf(location.hash.slice(1)); if(i>=0&&i!==cur) go(i,true);});
+
+/* ---------- 2D plot helper ---------- */
+function Plot(cv,view){
+  const P={cv,view};
+  const ratio=cv.height/cv.width;
+  P.begin=()=>{
+    const r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+    const w=Math.max(280,Math.round(r.width)||600), H=Math.round(w*ratio);
+    cv.width=w*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+    P.g=g;P.w=w;P.h=H;P.pad={l:44,r:14,t:18,b:36};
+    g.clearRect(0,0,w,H); return g;
+  };
+  P.x=v=>P.pad.l+(v-view.x0)/(view.x1-view.x0)*(P.w-P.pad.l-P.pad.r);
+  P.y=v=>P.h-P.pad.b-(v-view.y0)/(view.y1-view.y0)*(P.h-P.pad.t-P.pad.b);
+  P.ix=px=>view.x0+(px-P.pad.l)/(P.w-P.pad.l-P.pad.r)*(view.x1-view.x0);
+  P.iy=py=>view.y0+(P.h-P.pad.b-py)/(P.h-P.pad.t-P.pad.b)*(view.y1-view.y0);
+  P.grid=(step,xl,yl)=>{
+    const g=P.g; g.lineWidth=1; g.font='13px '+css('--f-body'); g.fillStyle=css('--muted');
+    for(let v=Math.ceil(view.x0/step)*step;v<=view.x1;v+=step){g.strokeStyle=v===0?css('--muted'):css('--line');g.beginPath();g.moveTo(P.x(v),P.y(view.y0));g.lineTo(P.x(v),P.y(view.y1));g.stroke();g.textAlign='center';g.fillText(v,P.x(v),P.h-P.pad.b+16);}
+    for(let v=Math.ceil(view.y0/step)*step;v<=view.y1;v+=step){g.strokeStyle=v===0?css('--muted'):css('--line');g.beginPath();g.moveTo(P.x(view.x0),P.y(v));g.lineTo(P.x(view.x1),P.y(v));g.stroke();g.textAlign='right';g.fillText(v,P.pad.l-7,P.y(v)+4);}
+    g.fillStyle=css('--ink');g.font='600 14px '+css('--f-body');g.textAlign='right';
+    if(xl)g.fillText(xl,P.w-P.pad.r,P.h-4); if(yl){g.textAlign='left';g.fillText(yl,4,12);}
+  };
+  P.clip=f=>{const g=P.g;g.save();g.beginPath();g.rect(P.pad.l,P.pad.t,P.w-P.pad.l-P.pad.r,P.h-P.pad.t-P.pad.b);g.clip();f();g.restore();};
+  P.line=(a,b,c,col,lw,dash)=>{ // a x + b y = c
+    const g=P.g; if(a===0&&b===0)return; g.strokeStyle=col;g.lineWidth=lw||4;g.lineCap='round';g.setLineDash(dash||[]);g.beginPath();
+    if(b!==0){g.moveTo(P.x(view.x0),P.y((c-a*view.x0)/b));g.lineTo(P.x(view.x1),P.y((c-a*view.x1)/b));}
+    else{g.moveTo(P.x(c/a),P.y(view.y0));g.lineTo(P.x(c/a),P.y(view.y1));}
+    g.stroke();g.setLineDash([]);
+  };
+  P.dot=(x,y,col,r)=>{const g=P.g;g.beginPath();g.arc(P.x(x),P.y(y),r||9,0,7);g.fillStyle=col;g.fill();g.lineWidth=3;g.strokeStyle=css('--stage');g.stroke();};
+  P.arrow=(x0,y0,x1,y1,col,lw,dash)=>{
+    const g=P.g,ax=P.x(x0),ay=P.y(y0),bx=P.x(x1),by=P.y(y1),L=Math.hypot(bx-ax,by-ay); if(L<2)return;
+    const ux=(bx-ax)/L,uy=(by-ay)/L,hd=Math.min(14,L*.6);
+    g.strokeStyle=g.fillStyle=col;g.lineWidth=lw||4;g.lineCap='round';g.setLineDash(dash||[]);
+    g.beginPath();g.moveTo(ax,ay);g.lineTo(bx-ux*hd*.8,by-uy*hd*.8);g.stroke();g.setLineDash([]);
+    g.beginPath();g.moveTo(bx,by);g.lineTo(bx-ux*hd-uy*hd*.5,by-uy*hd+ux*hd*.5);g.lineTo(bx-ux*hd+uy*hd*.5,by-uy*hd-ux*hd*.5);g.closePath();g.fill();
+  };
+  P.text=(t,x,y,col,al,dx,dy)=>{const g=P.g;g.font='700 15px '+css('--f-body');g.textAlign=al||'left';g.fillStyle=css('--stage');g.lineWidth=4;g.strokeStyle=css('--stage');g.lineJoin='round';g.strokeText(t,P.x(x)+(dx||0),P.y(y)+(dy||0));g.fillStyle=col;g.fillText(t,P.x(x)+(dx||0),P.y(y)+(dy||0));};
+  P.drag=cb=>{let down=false;const mv=e=>{const r=cv.getBoundingClientRect();cb(P.ix(e.clientX-r.left),P.iy(e.clientY-r.top));};
+    cv.addEventListener('pointerdown',e=>{down=true;cv.setPointerCapture(e.pointerId);mv(e);});cv.addEventListener('pointermove',e=>{if(down)mv(e);});
+    cv.addEventListener('pointerup',()=>down=false);cv.addEventListener('pointercancel',()=>down=false);cv.style.cursor='crosshair';};
+  return P;
+}
+const bind=(id,out,fn)=>{const el=$(id);el.addEventListener('input',()=>{fn();});return el;};
+
+/* ---------- fractions ---------- */
+const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b];}return a||1;};
+const F=(n,d=1)=>{if(d<0){n=-n;d=-d;}const g=gcd(n,d);return {n:n/g,d:d/g};};
+const fa=(a,b)=>F(a.n*b.d+b.n*a.d,a.d*b.d), fm=(a,b)=>F(a.n*b.n,a.d*b.d), fdv=(a,b)=>F(a.n*b.d,a.d*b.n), fneg=a=>F(-a.n,a.d);
+const fz=a=>a.n===0, f1=a=>a.n===1&&a.d===1, ff=a=>(a.n<0?M:'')+Math.abs(a.n)+(a.d===1?'':'/'+a.d);
+function fparse(s){s=String(s).trim().replace(/−/g,'-');let m;
+  if(m=s.match(/^(-?\d+)\s*\/\s*(\d+)$/)){if(+m[2]===0)return null;return F(+m[1],+m[2]);}
+  if(m=s.match(/^-?\d+$/))return F(+s);
+  if(m=s.match(/^(-?)(\d*)\.(\d{1,4})$/)){const d=Math.pow(10,m[3].length);return F((m[1]?-1:1)*(+(m[2]||0)*d+ +m[3]),d);}
+  return null;}
+const sub='₁₂₃₄';
+
+/* ---------- shared for session 2 ---------- */
+const cl=m=>m.map(r=>r.map(v=>F(v.n,v.d)));
+const fx=v=>{const r=Math.round(v*100)/100;return (r<0?M:'')+Math.abs(r);};
+const pt=(x,y)=>'('+fx(x)+', '+fx(y)+')';
+const snap=v=>Math.round(v*2)/2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const VIEW={x0:-7,x1:7,y0:-5.5,y1:5.5};
+function handles(P,hs,after){let k=-1;const cv=P.cv;
+  const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+  cv.addEventListener('pointerdown',e=>{const [px,py]=pos(e);let best=34;k=-1;hs.forEach((h,i)=>{const [x,y]=h.get(),d=Math.hypot(P.x(x)-px,P.y(y)-py);if(d<best){best=d;k=i;}});if(k>=0){cv.setPointerCapture(e.pointerId);e.preventDefault();}});
+  cv.addEventListener('pointermove',e=>{if(k<0)return;const [px,py]=pos(e);hs[k].set(clamp(P.ix(px),P.view.x0,P.view.x1),clamp(P.iy(py),P.view.y0,P.view.y1));after();});
+  const up=()=>{k=-1;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.style.cursor='grab';}
+function knob(P,x,y,col){const g=P.g;g.beginPath();g.arc(P.x(x),P.y(y),9,0,7);g.fillStyle=css('--stage');g.fill();g.lineWidth=3.5;g.strokeStyle=col;g.stroke();}
+function rrefG(m){m=cl(m);const R=m.length,C=m[0].length;let r=0;const piv=[];
+  for(let c=0;c<C&&r<R;c++){let p=-1;for(let i=r;i<R;i++)if(!fz(m[i][c])){p=i;break;}if(p<0)continue;[m[r],m[p]]=[m[p],m[r]];const d=m[r][c];m[r]=m[r].map(v=>fdv(v,d));
+    for(let i=0;i<R;i++)if(i!==r&&!fz(m[i][c])){const k=m[i][c];m[i]=m[i].map((v,j)=>fa(v,fneg(fm(k,m[r][j]))));}piv.push(c);r++;}
+  return {E:m,piv};}
+function recipe(E,piv,j,name){let s='';piv.forEach((pc,r)=>{const v=E[r][j];if(fz(v))return;const a=F(Math.abs(v.n),v.d);s+=(v.n<0?(s?' '+M+' ':M):(s?' + ':''))+(f1(a)?'':(a.d===1?a.n:'('+ff(a)+')')+'·')+name(pc);});return s||'0';}
+function mxHTML(rows,cls){const C=rows[0].length;let h='<span class="mx" style="grid-template-columns:repeat('+C+',auto)">';rows.forEach((r,i)=>r.forEach((v,j)=>h+='<span class="'+(cls?cls(i,j):'')+'">'+v+'</span>'));return h+'</span>';}
+
+/* ---------- 1 add and scale ---------- */
+const A={u:[3,1],v:[1,2.5]},PA=Plot($('#cvA'),VIEW);
+function drawA(){const c=+$('#sAc').value,[ux,uy]=A.u,[vx,vy]=A.v;$('#oAc').textContent=fx(c);
+  $('#rdA').innerHTML='<span class="c1">u = '+pt(ux,uy)+'</span><br><span class="c2">v = '+pt(vx,vy)+'</span><br><span class="cb">u + v = '+pt(ux+vx,uy+vy)+'</span><br><span class="c3">'+fx(c)+'·u = '+pt(c*ux,c*uy)+'</span>';
+  $('#sayA').textContent=c===0?'c = 0 squashes u to the zero vector.':c<0?'A negative c flips u to the opposite direction.':c<1?'c between 0 and 1 shrinks u.':c===1?'c = 1 leaves u unchanged.':'c above 1 stretches u.';
+  const g=PA.begin();PA.grid(1,'x','y');
+  PA.clip(()=>{PA.arrow(0,0,c*ux,c*uy,css('--good'),9);g.globalAlpha=.55;PA.arrow(ux,uy,ux+vx,uy+vy,css('--gold'),2.5,[6,6]);PA.arrow(vx,vy,ux+vx,uy+vy,css('--steel'),2.5,[6,6]);g.globalAlpha=1;
+    PA.arrow(0,0,ux+vx,uy+vy,css('--bad'),4);PA.arrow(0,0,ux,uy,css('--steel'),4.5);PA.arrow(0,0,vx,vy,css('--gold'),4.5);});
+  knob(PA,ux,uy,css('--steel'));knob(PA,vx,vy,css('--gold'));
+  PA.text('u',ux,uy,css('--steel'),'left',13,-10);PA.text('v',vx,vy,css('--gold'),'left',13,-10);PA.text('u + v',ux+vx,uy+vy,css('--bad'),'left',10,-10);}
+handles(PA,[{get:()=>A.u,set:(x,y)=>A.u=[snap(x),snap(y)]},{get:()=>A.v,set:(x,y)=>A.v=[snap(x),snap(y)]}],drawA);
+bind('#sAc',0,drawA);onShow['vectors']=drawA;
+
+/* ---------- 2 subspace test ---------- */
+const SETS={
+  line0:{name:'Line through 0',eq:'all points with y = x/2',in:(x,y)=>Math.abs(y-x/2)<1e-9,snap:(x,y)=>{x=Math.round(x);return [x,x/2];},u:[2,1],v:[-4,-2],sub:true,why:'It contains 0, and adding or scaling points of this line always gives another point of the line. It is a subspace.'},
+  shift:{name:'Line missing 0',eq:'all points with y = x/2 + 2',in:(x,y)=>Math.abs(y-x/2-2)<1e-9,snap:(x,y)=>{x=Math.round(x);return [x,x/2+2];},u:[0,2],v:[2,3],sub:false,why:'The origin is not on this line, so the zero vector is missing. Sums also jump off the line. Not a subspace.'},
+  quad:{name:'First quadrant',eq:'all points with x ≥ 0 and y ≥ 0',in:(x,y)=>x>=0&&y>=0,snap:(x,y)=>[Math.max(0,snap(x)),Math.max(0,snap(y))],u:[3,1],v:[1,2],sub:false,why:'It contains 0 and sums stay inside. But slide c below zero: the scaled vector flips out of the quadrant. Not a subspace.'},
+  ints:{name:'Integer points',eq:'all points with whole-number x and y',in:(x,y)=>Number.isInteger(x)&&Number.isInteger(y),snap:(x,y)=>[Math.round(x),Math.round(y)],u:[3,1],v:[1,2],sub:false,why:'It contains 0 and sums stay inside. But try c = 0.5 or 1.25: the scaled vector lands between the dots. Not a subspace.'},
+  plane:{name:'Whole plane',eq:'every point of ℝ²',in:()=>true,snap:(x,y)=>[snap(x),snap(y)],u:[3,1],v:[-1,2],sub:true,why:'Nothing can leave the whole plane. ℝ² is a subspace of itself.'}};
+const B={k:'line0',u:[2,1],v:[-4,-2]},PB=Plot($('#cvB'),VIEW);
+function drawB(){const S=SETS[B.k],c=+$('#sBc').value,[ux,uy]=B.u,[vx,vy]=B.v,sx=ux+vx,sy=uy+vy,cx=c*ux,cy=c*uy;$('#oBc').textContent=fx(c);
+  const z=S.in(0,0),si=S.in(sx,sy),ci=S.in(cx,cy),row=(ok,t)=>'<div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span class="pill '+(ok?'good':'bad')+'">'+(ok?'✓':'✗')+'</span><span>'+t+'</span></div>';
+  $('#chkB').innerHTML=row(z,'<b>Zero.</b> (0, 0) is '+(z?'in':'not in')+' the set.')+row(si,'<b>Add.</b> u + v = '+pt(sx,sy)+' is '+(si?'inside.':'outside.'))+row(ci,'<b>Scale.</b> '+fx(c)+'·u = '+pt(cx,cy)+' is '+(ci?'inside.':'outside.'));
+  const v=$('#vB');v.className='verdict '+(S.sub?'good':'bad');v.innerHTML='<span class="pill '+(S.sub?'good':'bad')+'">'+(S.sub?'Subspace':'Not a subspace')+'</span><p style="margin:6px 0 0"><b>'+S.name+':</b> '+S.eq+'. '+S.why+'</p>';
+  const g=PB.begin();PB.grid(1,'x','y');
+  PB.clip(()=>{g.globalAlpha=.22;
+    if(B.k==='line0')PB.line(-1,2,0,css('--good'),16);if(B.k==='shift')PB.line(-1,2,4,css('--bad'),16);
+    if(B.k==='quad'){g.fillStyle=css('--bad');g.fillRect(PB.x(0),PB.y(5.5),PB.x(7)-PB.x(0),PB.y(0)-PB.y(5.5));}
+    if(B.k==='plane'){g.fillStyle=css('--good');g.fillRect(PB.x(-7),PB.y(5.5),PB.x(7)-PB.x(-7),PB.y(-5.5)-PB.y(5.5));}
+    g.globalAlpha=1;if(B.k==='ints'){g.globalAlpha=.5;for(let i=-7;i<=7;i++)for(let j=-5;j<=5;j++)PB.dot(i,j,css('--bad'),3.5);g.globalAlpha=1;}
+    PB.arrow(0,0,cx,cy,css('--good'),9);PB.arrow(0,0,sx,sy,css('--bad'),4);PB.arrow(0,0,ux,uy,css('--steel'),4.5);PB.arrow(0,0,vx,vy,css('--gold'),4.5);});
+  knob(PB,ux,uy,css('--steel'));knob(PB,vx,vy,css('--gold'));
+  PB.text('u',ux,uy,css('--steel'),'left',13,-10);PB.text('v',vx,vy,css('--gold'),'left',13,-10);
+  if(Math.abs(sx)<7&&Math.abs(sy)<5.5)PB.text('u + v'+(si?'':'  (escaped)'),sx,sy,css('--bad'),'left',10,-10);
+  if(!ci&&Math.abs(cx)<7&&Math.abs(cy)<5.5)PB.text('escaped',cx,cy,css('--good'),'left',10,16);}
+Object.entries(SETS).forEach(([k,S])=>{const b=document.createElement('button');b.textContent=S.name;b.setAttribute('aria-pressed',k===B.k);b.onclick=()=>{B.k=k;B.u=S.u.slice();B.v=S.v.slice();[...$('#setB').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawB();};$('#setB').appendChild(b);});
+handles(PB,[{get:()=>B.u,set:(x,y)=>B.u=SETS[B.k].snap(x,y)},{get:()=>B.v,set:(x,y)=>B.v=SETS[B.k].snap(x,y)}],drawB);
+bind('#sBc',0,drawB);onShow['subspace']=drawB;
+
+/* ---------- 3 span ---------- */
+const C3={v1:[2,1],v2:[1,2],t:[2,-0.5]},PC=Plot($('#cvC'),VIEW);
+const detC=()=>C3.v1[0]*C3.v2[1]-C3.v1[1]*C3.v2[0];
+function newTarget(){const d=detC();for(let i=0;i<80;i++){let x,y;
+    if(d!==0){const a=(Math.floor(Math.random()*17)-8)/4,b=(Math.floor(Math.random()*17)-8)/4;if(a===0&&b===0)continue;x=a*C3.v1[0]+b*C3.v2[0];y=a*C3.v1[1]+b*C3.v2[1];}
+    else{x=Math.round(Math.random()*10-5);y=Math.round(Math.random()*8-4);if(Math.abs(x*C3.v1[1]-y*C3.v1[0])<1e-9)continue;}
+    if(Math.abs(x)<6.5&&Math.abs(y)<5&&(x!==C3.t[0]||y!==C3.t[1])){C3.t=[x,y];return;}}}
+function drawC(){const a=+$('#sC1').value,b=+$('#sC2').value,[x1,y1]=C3.v1,[x2,y2]=C3.v2,[tx,ty]=C3.t,rx=a*x1+b*x2,ry=a*y1+b*y2,d=detC();
+  $('#oC1').textContent=fx(a);$('#oC2').textContent=fx(b);
+  $('#eqC').innerHTML='<span class="c1">'+fx(a)+'·'+pt(x1,y1)+'</span> + <span class="c2">'+fx(b)+'·'+pt(x2,y2)+'</span> = <b>'+pt(rx,ry)+'</b>';
+  const hit=Math.hypot(rx-tx,ry-ty)<1e-6,v=$('#vC'),zero=(x1===0&&y1===0)||(x2===0&&y2===0);
+  if(hit){v.className='verdict good';v.innerHTML='<span class="pill good">Target reached</span><p style="margin:6px 0 0">'+pt(tx,ty)+' = '+fx(a)+'·v₁ + '+fx(b)+'·v₂. The target is in the span.</p>';}
+  else if(d!==0){const ca=(tx*y2-ty*x2)/d,cb=(x1*ty-y1*tx)/d;v.className='verdict info';v.innerHTML='<span class="pill info">Span = the whole plane</span><p style="margin:6px 0 0">v₁ and v₂ point in different directions, so every point is reachable. Distance to the star: <b class="mono">'+Math.hypot(rx-tx,ry-ty).toFixed(2)+'</b></p><details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Show the exact recipe</summary><div class="sol">c₁ = '+fx(ca)+',  c₂ = '+fx(cb)+'</div></details>';}
+  else{const on=Math.abs(tx*y1-ty*x1)<1e-9&&!zero;v.className='verdict bad';v.innerHTML='<span class="pill bad">Span = only a line</span><p style="margin:6px 0 0">v₂ is a multiple of v₁, so it adds no new direction. Every mix stays on one line. The star is '+(on?'on that line, so it is still reachable.':'off that line: no choice of c₁ and c₂ can reach it.')+'</p>';}
+  const g=PC.begin();PC.grid(1,'x','y');
+  PC.clip(()=>{g.globalAlpha=.42;for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++){const px=i/2*x1+j/2*x2,py=i/2*y1+j/2*y2;if(Math.abs(px)<=7&&Math.abs(py)<=5.5)PC.dot(px,py,css('--good'),d===0?3.5:2.5);}g.globalAlpha=1;
+    PC.arrow(0,0,a*x1,a*y1,css('--steel'),5);PC.arrow(a*x1,a*y1,rx,ry,css('--gold'),5);g.globalAlpha=.6;PC.arrow(0,0,x1,y1,css('--steel'),2);PC.arrow(0,0,x2,y2,css('--gold'),2);g.globalAlpha=1;});
+  const sx=PC.x(tx),sy=PC.y(ty);g.fillStyle=css('--bad');g.beginPath();for(let i=0;i<10;i++){const r=i%2?6:14,an=-Math.PI/2+i*Math.PI/5;g.lineTo(sx+r*Math.cos(an),sy+r*Math.sin(an));}g.closePath();g.fill();
+  knob(PC,x1,y1,css('--steel'));knob(PC,x2,y2,css('--gold'));PC.text('v₁',x1,y1,css('--steel'),'left',13,-10);PC.text('v₂',x2,y2,css('--gold'),'left',13,-10);
+  PC.dot(rx,ry,hit?css('--good'):css('--ink'),7);}
+handles(PC,[{get:()=>C3.v1,set:(x,y)=>C3.v1=[snap(x),snap(y)]},{get:()=>C3.v2,set:(x,y)=>C3.v2=[snap(x),snap(y)]}],drawC);
+bind('#sC1',0,drawC);bind('#sC2',0,drawC);
+$('#newC').onclick=()=>{newTarget();drawC();};$('#parC').onclick=()=>{C3.v2=[-1.5*C3.v1[0],-1.5*C3.v1[1]];drawC();};$('#resC').onclick=()=>{C3.v1=[2,1];C3.v2=[1,2];drawC();};
+onShow['span']=drawC;
+
+/* ---------- 4 independence in 3D ---------- */
+const PRED={dep:{name:'One passenger',v:[[1,2,1],[1,3,2],[3,7,4]]},ind:{name:'Independent',v:[[2,0,1],[0,2,1],[1,1,3]]},par:{name:'All parallel',v:[[1,1,1],[2,2,2],[-1,-1,-1]]},std:{name:'Standard basis',v:[[1,0,0],[0,1,0],[0,0,1]]}};
+const D={v:PRED.dep.v.map(c=>c.map(x=>F(x)))};let T3=null;
+function effD(){const h=F(Math.round(+$('#sDh').value*2),2),v=D.v.map(c=>c.slice());v[2]=[v[2][0],v[2][1],fa(v[2][2],h)];return v;}
+function drawD(){const v=effD(),h=+$('#sDh').value;$('#oDh').textContent=fx(h);
+  let hI='<span class="mx" style="grid-template-columns:repeat(3,auto)">';
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++)hI+='<input id="inD'+r+c+'" inputmode="numeric" aria-label="v'+(c+1)+' entry '+(r+1)+'" value="'+ff(D.v[c][r]).replace(M,'-')+'" style="border-color:var(--'+['steel','gold','good'][c]+')">';
+  $('#inD').innerHTML=hI+'</span>';
+  $$('#inD input').forEach(inp=>inp.addEventListener('change',()=>{const f=fparse(inp.value);if(f)D.v[+inp.id[4]][+inp.id[3]]=f;drawD();}));
+  const rows=[0,1,2].map(r=>[0,1,2].map(c=>v[c][r])),{E,piv}=rrefG(rows),rank=piv.length;
+  $('#rrD').innerHTML=mxHTML(E.map(r=>r.map(ff)),(i,j)=>piv.indexOf(j)===i?'hlc':(!piv.includes(j)?'hlx':''));
+  const el=$('#vD'),nm=j=>'v'+sub[j],pas=[0,1,2].filter(j=>!piv.includes(j));
+  if(rank===3){el.className='verdict good';el.innerHTML='<span class="pill good">Independent</span><p style="margin:6px 0 0">A pivot in every column. No vector can be built from the others. Together they span all of ℝ³, so they form a basis of ℝ³. Rank 3.</p>';}
+  else{el.className='verdict bad';el.innerHTML='<span class="pill bad">Dependent</span><p style="margin:6px 0 0">Only '+rank+' pivot'+(rank===1?'':'s')+'. The vectors span '+(rank===2?'a plane':rank===1?'a line':'just the origin')+', of dimension '+rank+'. Passenger'+(pas.length>1?'s':'')+':</p>'+pas.map(j=>'<div class="sol">'+nm(j)+' = '+recipe(E,piv,j,nm)+'</div>').join('')+(rank?'<p style="margin:6px 0 0">A basis of the span: {'+piv.map(nm).join(', ')+'}.</p>':'');}
+  if(T3)T3.update(v.map(c=>c.map(x=>x.n/x.d)),rank,piv);}
+Object.entries(PRED).forEach(([k,p])=>{const b=document.createElement('button');b.textContent=p.name;b.setAttribute('aria-pressed',k==='dep');b.onclick=()=>{D.v=p.v.map(c=>c.map(x=>F(x)));$('#sDh').value=0;[...$('#preD').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawD();};$('#preD').appendChild(b);});
+bind('#sDh',0,drawD);
+function init3d(){const box=$('#three');if(T3||!box.clientWidth)return;if(!window.THREE){box.innerHTML='<p class="hint" style="padding:20px">The 3D view could not load. The verdict on the right still works.</p>';return;}
+  const W=box.clientWidth,H=box.clientHeight||W*.75,ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));ren.setSize(W,H);box.appendChild(ren.domElement);
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,W/H,.1,100);cam.up.set(0,0,1);const L=4,col=n=>new THREE.Color(css(n)),V=(a)=>new THREE.Vector3(a[0],a[1],a[2]);
+  scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2*L,2*L,2*L)),new THREE.LineBasicMaterial({color:col('--muted'),transparent:true,opacity:.4})));
+  const axis=(a,b)=>scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(a),V(b)]),new THREE.LineBasicMaterial({color:col('--muted')})));
+  axis([-L,0,0],[L+.5,0,0]);axis([0,-L,0],[0,L+.5,0]);axis([0,0,-L],[0,0,L+.5]);
+  const label=(t,p,c)=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');g.font='700 72px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=css(c||'--ink');g.fillText(t,64,66);
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));s.scale.set(.75,.75,.75);s.position.copy(V(p));s.renderOrder=9;scene.add(s);return s;};
+  label('x',[L+1,0,0]);label('y',[0,L+1,0]);label('z',[0,0,L+1]);
+  const cols=['--steel','--gold','--good'],arrows=[],tags=[],Y=new THREE.Vector3(0,1,0);
+  for(let i=0;i<3;i++){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:col(cols[i])});
+    const sg=new THREE.CylinderGeometry(.07,.07,1,14);sg.translate(0,.5,0);const cg=new THREE.ConeGeometry(.19,.45,18);cg.translate(0,.225,0);
+    g.add(new THREE.Mesh(sg,m));g.add(new THREE.Mesh(cg,m));scene.add(g);arrows.push(g);tags.push(label('v'+sub[i],[0,0,0],cols[i]));}
+  const spanMat=new THREE.MeshBasicMaterial({color:col('--bad'),transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false});
+  const plane=new THREE.Mesh(new THREE.BufferGeometry(),spanMat);scene.add(plane);
+  const lineM=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:col('--bad'),transparent:true,opacity:.45}));scene.add(lineM);
+  const boxL=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:col('--bad')}));scene.add(boxL);
+  const corners=[];for(const x of [-L,L])for(const y of [-L,L])for(const z of [-L,L])corners.push([x,y,z]);
+  const ED=[];for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){let d=0;for(let k=0;k<3;k++)if(corners[i][k]!==corners[j][k])d++;if(d===1)ED.push([i,j]);}
+  function poly(n){const f=p=>n.x*p[0]+n.y*p[1]+n.z*p[2],pts=[];
+    for(const [i,j] of ED){const p=corners[i],q=corners[j],fp=f(p),fq=f(q);if(fp===fq)continue;if(fp*fq<=0){const t=fp/(fp-fq);pts.push(new THREE.Vector3(p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])));}}
+    const u=[];for(const p of pts)if(!u.some(q=>q.distanceTo(p)<1e-6))u.push(p);if(u.length<3)return [];
+    const ax=Math.abs(n.x)<.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),e1=new THREE.Vector3().crossVectors(n,ax).normalize(),e2=new THREE.Vector3().crossVectors(n,e1);
+    u.sort((p,q)=>Math.atan2(p.dot(e2),p.dot(e1))-Math.atan2(q.dot(e2),q.dot(e1)));return u;}
+  T3={th:-.9,ph:.42,auto:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    update(v,rank,piv){const mx=Math.max(1,...v.flat().map(Math.abs)),sc=Math.min(1,3.8/mx),w=v.map(c=>V(c).multiplyScalar(sc));
+      w.forEach((p,i)=>{const len=p.length(),g=arrows[i];g.visible=len>1e-6;tags[i].visible=g.visible;if(!g.visible)return;const sh=Math.max(.01,len-.45);g.children[0].scale.set(1,sh,1);g.children[1].position.set(0,sh,0);g.quaternion.setFromUnitVectors(Y,p.clone().normalize());tags[i].position.copy(p.clone().multiplyScalar(1+.5/len));});
+      plane.visible=rank===2;lineM.visible=rank===1;boxL.visible=rank===3;
+      if(rank===2){const n=new THREE.Vector3().crossVectors(w[piv[0]],w[piv[1]]).normalize(),p=poly(n),pos=[];for(let k=1;k<p.length-1;k++)pos.push(p[0].x,p[0].y,p[0].z,p[k].x,p[k].y,p[k].z,p[k+1].x,p[k+1].y,p[k+1].z);
+        plane.geometry.dispose();const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));plane.geometry=g;}
+      if(rank===1){const d=w[piv[0]].clone().normalize();let t=1e9;['x','y','z'].forEach(k=>{if(Math.abs(d[k])>1e-9)t=Math.min(t,L/Math.abs(d[k]));});lineM.geometry.dispose();lineM.geometry=new THREE.TubeGeometry(new THREE.LineCurve3(d.clone().multiplyScalar(-t),d.clone().multiplyScalar(t)),1,.16,12,false);}
+      if(rank===3){const pts=[];for(let s=0;s<8;s++)for(let i=0;i<3;i++)if(!(s>>i&1)){const a=new THREE.Vector3(),b=new THREE.Vector3();for(let k=0;k<3;k++){if(s>>k&1){a.add(w[k]);b.add(w[k]);}}b.add(w[i]);pts.push(a,b);}
+        boxL.geometry.dispose();boxL.geometry=new THREE.BufferGeometry().setFromPoints(pts);}}};
+  let drag=null;box.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];T3.auto=false;box.setPointerCapture(e.pointerId);box.style.cursor='grabbing';});
+  box.addEventListener('pointermove',e=>{if(!drag)return;T3.th-=(e.clientX-drag[0])*.01;T3.ph=clamp(T3.ph+(e.clientY-drag[1])*.01,-1.3,1.3);drag=[e.clientX,e.clientY];});
+  const up=()=>{drag=null;box.style.cursor='grab';};box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
+  new ResizeObserver(()=>{const w=box.clientWidth,h=box.clientHeight;if(w&&h){ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}}).observe(box);
+  (function frame(){requestAnimationFrame(frame);if(ids[cur]!=='independence')return;if(T3.auto)T3.th+=.004;const R=19;cam.position.set(R*Math.cos(T3.ph)*Math.cos(T3.th),R*Math.cos(T3.ph)*Math.sin(T3.th),R*Math.sin(T3.ph));cam.lookAt(0,0,0);ren.render(scene,cam);})();}
+onShow['independence']=()=>{init3d();drawD();};
+
+/* ---------- 5 basis and coordinates ---------- */
+const E5={b1:[1,1],b2:[1,-1],p:[5,1]},PE=Plot($('#cvE'),VIEW);
+function drawE(){const [a,c]=E5.b1,[b,d]=E5.b2,[px,py]=E5.p,det=a*d-b*c,v=$('#vE');
+  $('#eqE').innerHTML='<span class="c1">b₁ = '+pt(a,c)+'</span><br><span class="c2">b₂ = '+pt(b,d)+'</span><br><span class="cb">p = '+pt(px,py)+'</span>';
+  const g=PE.begin();PE.grid(1,'x','y');let c1=0,c2=0;
+  if(det!==0){c1=(px*d-py*b)/det;c2=(a*py-c*px)/det;
+    v.className='verdict good';v.innerHTML='<span class="pill good">A basis of the plane</span><p style="margin:6px 0 0">b₁ and b₂ point in different directions, so every point has exactly one address.</p><div class="sol">p = '+fx(c1)+'·b₁ + '+fx(c2)+'·b₂</div><p style="margin:6px 0 0">Coordinates of p in this basis: <b class="mono">('+fx(c1)+', '+fx(c2)+')</b></p>';
+    PE.clip(()=>{g.globalAlpha=.45;for(let k=-14;k<=14;k++){PE.line(-c,a,-c*k*b+a*k*d,css('--steel'),1.2);PE.line(-d,b,-d*k*a+b*k*c,css('--gold'),1.2);}g.globalAlpha=1;
+      PE.arrow(0,0,c1*a,c1*c,css('--steel'),5);PE.arrow(c1*a,c1*c,px,py,css('--gold'),5);});}
+  else{const zero=(a===0&&c===0)||(b===0&&d===0);v.className='verdict bad';v.innerHTML='<span class="pill bad">Not a basis</span><p style="margin:6px 0 0">'+(zero?'One of the vectors is the zero vector. It adds no direction.':'b₂ is a multiple of b₁. The grid collapses onto one line.')+' Points off that line have no address, and points on it have many.</p>';
+    PE.clip(()=>{g.globalAlpha=.4;if(a||c)PE.line(-c,a,0,css('--bad'),12);else if(b||d)PE.line(-d,b,0,css('--bad'),12);g.globalAlpha=1;});}
+  PE.clip(()=>{PE.arrow(0,0,a,c,css('--head'),3);PE.arrow(0,0,b,d,css('--head'),3);});
+  knob(PE,a,c,css('--steel'));knob(PE,b,d,css('--gold'));PE.dot(px,py,css('--bad'),10);
+  PE.text('b₁',a,c,css('--steel'),'left',13,-10);PE.text('b₂',b,d,css('--gold'),'left',13,16);PE.text('p',px,py,css('--bad'),'left',13,-10);}
+handles(PE,[{get:()=>E5.p,set:(x,y)=>E5.p=[snap(x),snap(y)]},{get:()=>E5.b1,set:(x,y)=>E5.b1=[snap(x),snap(y)]},{get:()=>E5.b2,set:(x,y)=>E5.b2=[snap(x),snap(y)]}],drawE);
+$$('[data-e]').forEach(b=>b.onclick=()=>{const q=b.dataset.e.split(',').map(Number);E5.b1=[q[0],q[1]];E5.b2=[q[2],q[3]];drawE();});
+onShow['basis']=drawE;
+
+/* ---------- 6 rank machine ---------- */
+const PREF={p4:{name:'Four vectors in ℝ³',m:[[1,1,3,2],[2,3,7,4],[1,2,4,2]]},p5:{name:'A repeated row',m:[[1,2,3],[2,4,6],[1,0,1]]},house:{name:'Houses data',m:[[1000,10,2],[1500,15,3],[2000,20,3],[1200,12,2]],cols:['area (sq ft)','area (100 sq ft)','rooms']},full:{name:'Full rank',m:[[2,0,1],[0,2,1],[1,1,3]]},one:{name:'Rank 1',m:[[1,2],[3,6],[2,4]]}};
+const FR={m:[],cols:null};
+function loadF(k){const p=PREF[k];FR.m=p.m.map(r=>r.map(x=>F(x)));FR.cols=p.cols||null;[...$('#preF').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));drawF();}
+function drawF(){const m=FR.m,R=m.length,C=m[0].length,{E,piv}=rrefG(m),rank=piv.length,nm=j=>FR.cols?FR.cols[j]:'column '+(j+1);
+  const wid=Math.max(2.4,Math.max(...m.flat().map(v=>ff(v).length))*.72+1);
+  let h='<span class="mx" style="grid-template-columns:repeat('+C+',auto)">';
+  for(let i=0;i<R;i++)for(let j=0;j<C;j++)h+='<input id="inF_'+i+'_'+j+'" inputmode="numeric" aria-label="row '+(i+1)+' column '+(j+1)+'" class="'+(piv.includes(j)?'hlc':'hlx')+'" style="width:'+wid+'em" value="'+ff(m[i][j]).replace(M,'-')+'">';
+  $('#inF').innerHTML=h+'</span>';
+  $$('#inF input').forEach(inp=>inp.addEventListener('change',()=>{const q=inp.id.split('_'),f=fparse(inp.value);if(f)FR.m[+q[1]][+q[2]]=f;drawF();}));
+  $('#rrF').innerHTML=mxHTML(E.map(r=>r.map(ff)),(i,j)=>piv.indexOf(j)===i?'hlc':(!piv.includes(j)?'hlx':''));
+  $('#capF').textContent='Your matrix A ('+R+' × '+C+')';
+  const mxr=Math.min(R,C);let pips='';for(let i=0;i<mxr;i++)pips+='<i style="display:inline-block;width:34px;height:14px;border-radius:99px;margin-right:6px;background:'+(i<rank?'var(--gold)':'var(--line)')+'"></i>';
+  $('#meterF').innerHTML='<div class="row" style="justify-content:center"><b>rank '+rank+'</b><span>'+pips+'</span><span class="hint">out of at most '+mxr+'</span></div>';
+  const v=$('#vF'),full=rank===mxr;v.className='verdict '+(full?'good':'info');
+  v.innerHTML='<span class="pill '+(full?'good':'info')+'">rank(A) = '+rank+(full?' · full rank':'')+'</span><p style="margin:6px 0 0">'+rank+' pivot'+(rank===1?'':'s')+', so the columns span a space of dimension '+rank+'. '+(C-rank?(C-rank)+' column'+(C-rank>1?'s are passengers.':' is a passenger.'):'No passengers: the columns are independent.')+(R===C?(full?' A is square with full rank, so it has an inverse.':' A is square but not full rank, so it has no inverse.'):'')+'</p>'+(rank?'<p style="margin:6px 0 0">Basis of the column space: the original '+piv.map(nm).join(', ')+'.</p>':'');
+  $('#colsF').innerHTML=[...Array(C).keys()].map(j=>piv.includes(j)?'<div><span class="pill good">pivot</span> <b>'+nm(j)+'</b> brings a new direction.</div>':'<div><span class="pill bad">passenger</span> <b>'+nm(j)+'</b> = <span class="mono">'+recipe(E,piv,j,nm)+'</span></div>').join('');}
+Object.entries(PREF).forEach(([k,p])=>{const b=document.createElement('button');b.textContent=p.name;b.dataset.k=k;b.onclick=()=>loadF(k);$('#preF').appendChild(b);});
+loadF('p4');
+
+/* ---------- 7 affine ---------- */
+const G7={x0:[0,2],d:[2,2]},PG=Plot($('#cvG'),VIEW);
+function drawG(){let [x0,y0]=G7.x0,[dx,dy]=G7.d;const t=+$('#sGt').value;$('#oGt').textContent=fx(t);
+  let a=Math.round(-dy*4),b=Math.round(dx*4),c=Math.round((-dy*x0+dx*y0)*4);const gg=gcd(gcd(a,b),c||a||b);a/=gg;b/=gg;c/=gg;if(a<0||(a===0&&b<0)){a=-a;b=-b;c=-c;}
+  const trm=(k,s,first)=>{if(k===0)return '';const sg=k<0?(first?M:' '+M+' '):(first?'':' + '),ab=Math.abs(k);return sg+(ab===1?'':ab)+s;};let lhs=trm(a,'x',true);lhs+=trm(b,'y',lhs==='');
+  const sub0=c===0,px=x0+t*dx,py=y0+t*dy;
+  $('#eqG').innerHTML='x₀ = '+pt(x0,y0)+',&nbsp; d = '+pt(dx,dy)+'<br><span class="cb">L:&nbsp; '+pt(x0,y0)+' + t·'+pt(dx,dy)+'</span><br>same line as an equation:&nbsp; <b>'+lhs+' = '+num(c)+'</b><br><span class="c3">t = '+fx(t)+' gives '+pt(px,py)+'</span>';
+  const v=$('#vG');
+  if(sub0){v.className='verdict good';v.innerHTML='<span class="pill good">L is a subspace</span><p style="margin:6px 0 0">L passes through the origin, so L and U are the same line. The equation has 0 on the right: it is a system Ax = 0.</p>';}
+  else{v.className='verdict info';v.innerHTML='<span class="pill info">Affine space, not a subspace</span><p style="margin:6px 0 0">L misses the origin, so the zero vector is not in it. It is U shifted by x₀. Its dimension is 1, the dimension of U. The right side '+num(c)+' is non-zero: a system Ax = b.</p>';}
+  const g=PG.begin();PG.grid(1,'x','y');
+  PG.clip(()=>{PG.line(-dy,dx,0,css('--muted'),3.5,[9,8]);PG.line(-dy,dx,-dy*x0+dx*y0,css('--bad'),4.5);
+    PG.arrow(0,0,x0,y0,css('--head'),3.5);PG.arrow(x0,y0,x0+dx,y0+dy,css('--steel'),4);});
+  PG.dot(0,0,css('--muted'),6);PG.dot(px,py,css('--good'),8);knob(PG,x0,y0,css('--head'));knob(PG,x0+dx,y0+dy,css('--steel'));
+  PG.text('x₀',x0,y0,css('--head'),'right',-13,-8);PG.text('d',x0+dx,y0+dy,css('--steel'),'left',13,-8);}
+handles(PG,[{get:()=>[G7.x0[0]+G7.d[0],G7.x0[1]+G7.d[1]],set:(x,y)=>{let d=[snap(x)-G7.x0[0],snap(y)-G7.x0[1]];if(d[0]===0&&d[1]===0)d=[1,0];G7.d=d;}},{get:()=>G7.x0,set:(x,y)=>G7.x0=[snap(x),snap(y)]}],drawG);
+bind('#sGt',0,drawG);$('#zeroG').onclick=()=>{G7.x0=[0,0];drawG();};onShow['affine']=drawG;
+
+/* ---------- 8 quiz ---------- */
+const QZ=[
+ {q:'Which set is a subspace of ℝ²?',o:['The line y = 2x','The line y = 2x + 1','The first quadrant','The circle x² + y² = 1'],a:0,w:'It passes through 0 and you cannot leave it by adding or scaling. The others fail at least one of the three checks.'},
+ {q:'span{(1, 2), (2, 4)} is',o:['a single point','a line through the origin','the whole plane','two separate lines'],a:1,w:'(2, 4) is 2 times (1, 2). The second vector adds no new direction, so every mix stays on one line.'},
+ {q:'The vectors (1, 0), (0, 1), (1, 1) are',o:['independent','dependent, because (1, 1) = (1, 0) + (0, 1)','a basis of ℝ²','a basis of ℝ³'],a:1,w:'One vector is built from the other two, so it is a passenger. A basis of ℝ² needs exactly two independent vectors.'},
+ {q:'Four vectors in ℝ³ are',o:['always independent','independent if none is zero','always dependent','always a basis of ℝ³'],a:2,w:'A 3-row matrix has at most 3 pivots, so with 4 columns at least one column has no pivot.'},
+ {q:'Four vectors are stacked as columns. The staircase has pivots in columns 1 and 3 only. The dimension of their span is',o:['1','2','3','4'],a:1,w:'Dimension = number of pivots = 2. Columns 1 and 3 of the original matrix form a basis.'},
+ {q:'A is a 3 × 5 matrix. Its rank can be at most',o:['3','5','8','15'],a:0,w:'rank ≤ min(rows, columns) = min(3, 5) = 3.'},
+ {q:'The solutions of x + y = 2 form',o:['a subspace of ℝ²','an affine space that is not a subspace','the empty set','all of ℝ²'],a:1,w:'It is a line that misses the origin: a support point such as (2, 0) plus the subspace span{('+M+'1, 1)}.'}];
+const got={};
+function drawQuiz(){$('#quiz').innerHTML=QZ.map((q,i)=>'<div class="card q"><h3>'+(i+1)+'. '+q.q+'</h3><div class="opts">'+q.o.map((o,j)=>'<button class="opt" data-q="'+i+'" data-j="'+j+'">'+o+'</button>').join('')+'</div><div class="why" id="why'+i+'"></div></div>').join('');
+  $$('.opt').forEach(b=>b.onclick=()=>{const i=+b.dataset.q,j=+b.dataset.j,q=QZ[i],ok=j===q.a;if(!(i in got))got[i]=ok;
+    $$('.opt[data-q="'+i+'"]').forEach(x=>{x.classList.remove('wrong');if(+x.dataset.j===q.a&&ok)x.classList.add('right');});if(!ok)b.classList.add('wrong');
+    $('#why'+i).innerHTML=(ok?'<b class="c3">Correct.</b> ':'<b class="cb">Not quite. Try again.</b> ')+(ok?q.w:'');score();});score();}
+function score(){const n=Object.keys(got).length,r=Object.values(got).filter(Boolean).length;
+  $('#score').innerHTML=n?'<b>First-try score: '+r+' of '+QZ.length+'.</b> '+(n<QZ.length?(QZ.length-n)+' still to answer.':(r===QZ.length?'Clean sweep. You are ready for Contact Session 3.':'Revisit the chapters for the ones you missed, then try the rank machine once more.')):'Your first-try score appears here.';}
+drawQuiz();
+
+/* ---------- start ---------- */
+let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>(onShow[ids[cur]]||(()=>{}))(),120);});
+if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>(onShow[ids[cur]]||(()=>{}))());
+new MutationObserver(()=>(onShow[ids[cur]]||(()=>{}))()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+go(Math.max(0,ids.indexOf(location.hash.slice(1))),true);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>(onShow[ids[cur]]||(()=>{}))());
+</script>
+</body>
+</html>
